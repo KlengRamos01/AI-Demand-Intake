@@ -1,0 +1,19 @@
+Subject: Customer self-service portal
+
+From: Dana Whitfield, Customer Operations
+Sponsor: Priya Raman, Chief Customer Officer
+Business unit: Customer Operations
+Request type: New capability
+
+We need a self-service portal so customers can update their details, track
+requests and find answers without calling the contact centre. The portal should
+integrate with the CRM and the billing platform.
+
+Requested start: Q1 2027. Target go-live: Q2 2027.
+Budget: USD 120k opex for build and USD 30k opex per year for run.
+Expected benefit: USD 450k per year in reduced contact-centre effort.
+Resources: two developers and one designer for three months; one business
+analyst for six weeks.
+
+This supports our customer experience and operational efficiency objectives.
+Risk: the contact centre is at capacity and handle times are rising.

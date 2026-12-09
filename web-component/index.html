@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Demand Intake — Web Component Demo</title>
+    <meta
+      name="description"
+      content="Standalone demo of the AI Demand Intake web component: paste a request, generate a Clarity-ready payload and review it at the mock PMO gate."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #f5f7fb;
+      }
+
+      body {
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+          sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <ai-demand-intake api-base="http://localhost:8000"></ai-demand-intake>
+
+    <noscript>
+      <p style="padding: 24px">
+        This demo needs JavaScript enabled to load the web component.
+      </p>
+    </noscript>
+
+    <script type="module" src="./demand-intake.js"></script>
+  </body>
+</html>

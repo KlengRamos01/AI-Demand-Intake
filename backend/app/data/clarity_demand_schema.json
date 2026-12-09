@@ -1,0 +1,677 @@
+{
+  "$defs": {
+    "AuditEntry": {
+      "additionalProperties": false,
+      "description": "One immutable entry in the payload audit log.",
+      "properties": {
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        }
+      },
+      "required": [
+        "timestamp",
+        "actor",
+        "action"
+      ],
+      "title": "AuditEntry",
+      "type": "object"
+    },
+    "Completeness": {
+      "additionalProperties": false,
+      "description": "Outcome of the Clarity required-field validation.",
+      "properties": {
+        "is_complete": {
+          "title": "Is Complete",
+          "type": "boolean"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "follow_up_brief": {
+          "items": {
+            "$ref": "#/$defs/FollowUpItem"
+          },
+          "title": "Follow Up Brief",
+          "type": "array"
+        },
+        "flagged_to_analyst": {
+          "default": false,
+          "title": "Flagged To Analyst",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "is_complete"
+      ],
+      "title": "Completeness",
+      "type": "object"
+    },
+    "FinancialForecast": {
+      "additionalProperties": false,
+      "description": "Structured, fiscal-period financial forecast.",
+      "properties": {
+        "currency": {
+          "default": "USD",
+          "maxLength": 3,
+          "minLength": 3,
+          "title": "Currency",
+          "type": "string"
+        },
+        "fiscal_period": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. FY2027-Q1; null when unconfirmed",
+          "title": "Fiscal Period"
+        },
+        "capex": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Capex",
+          "type": "number"
+        },
+        "opex": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Opex",
+          "type": "number"
+        },
+        "benefit": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Benefit"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "unconfirmed": {
+          "default": false,
+          "title": "Unconfirmed",
+          "type": "boolean"
+        }
+      },
+      "title": "FinancialForecast",
+      "type": "object"
+    },
+    "FollowUpItem": {
+      "additionalProperties": false,
+      "description": "One missing or ambiguous field and the question the PMO should ask.",
+      "properties": {
+        "field": {
+          "description": "Payload field path, e.g. financial_forecast.benefit",
+          "title": "Field",
+          "type": "string"
+        },
+        "question": {
+          "description": "Question the PMO analyst should ask the requester",
+          "title": "Question",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the field is required",
+          "title": "Reason"
+        },
+        "requester": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Requester"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "contact_available": {
+          "default": false,
+          "title": "Contact Available",
+          "type": "boolean"
+        },
+        "is_ambiguous": {
+          "default": false,
+          "title": "Is Ambiguous",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "field",
+        "question"
+      ],
+      "title": "FollowUpItem",
+      "type": "object"
+    },
+    "Rating": {
+      "additionalProperties": false,
+      "description": "A single 1-5 rating with written rationale.",
+      "properties": {
+        "value": {
+          "description": "1-5 scale; 0.5 increments allowed",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Value",
+          "type": "number"
+        },
+        "rationale": {
+          "description": "Why this rating was given",
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "rationale"
+      ],
+      "title": "Rating",
+      "type": "object"
+    },
+    "Ratings": {
+      "additionalProperties": false,
+      "description": "The three 1-5 inputs to the priority score.",
+      "properties": {
+        "impact": {
+          "$ref": "#/$defs/Rating"
+        },
+        "urgency": {
+          "$ref": "#/$defs/Rating"
+        },
+        "effort": {
+          "$ref": "#/$defs/Rating"
+        }
+      },
+      "required": [
+        "impact",
+        "urgency",
+        "effort"
+      ],
+      "title": "Ratings",
+      "type": "object"
+    },
+    "RequestType": {
+      "description": "Clarity request type.",
+      "enum": [
+        "new_capability",
+        "enhancement",
+        "compliance",
+        "infrastructure",
+        "research",
+        "other"
+      ],
+      "title": "RequestType",
+      "type": "string"
+    },
+    "Requester": {
+      "additionalProperties": false,
+      "description": "Requester contact details used in the PMO follow-up brief.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phone"
+        },
+        "business_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Business Unit"
+        }
+      },
+      "title": "Requester",
+      "type": "object"
+    },
+    "ResourceLine": {
+      "additionalProperties": false,
+      "description": "A normalised resource ask with role, FTE and duration ranges.",
+      "properties": {
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "fte_min": {
+          "minimum": 0,
+          "title": "Fte Min",
+          "type": "number"
+        },
+        "fte_max": {
+          "minimum": 0,
+          "title": "Fte Max",
+          "type": "number"
+        },
+        "duration_weeks_min": {
+          "minimum": 0,
+          "title": "Duration Weeks Min",
+          "type": "integer"
+        },
+        "duration_weeks_max": {
+          "minimum": 0,
+          "title": "Duration Weeks Max",
+          "type": "integer"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "unconfirmed": {
+          "default": false,
+          "title": "Unconfirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "role",
+        "fte_min",
+        "fte_max",
+        "duration_weeks_min",
+        "duration_weeks_max"
+      ],
+      "title": "ResourceLine",
+      "type": "object"
+    },
+    "ReviewStatus": {
+      "description": "State of the PMO review gate.",
+      "enum": [
+        "pending_pmo_review",
+        "approved",
+        "returned_for_correction"
+      ],
+      "title": "ReviewStatus",
+      "type": "string"
+    },
+    "StrategicObjectiveMatch": {
+      "additionalProperties": false,
+      "description": "A mapping between the request and a strategic objective.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rationale"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "StrategicObjectiveMatch",
+      "type": "object"
+    },
+    "Tier": {
+      "description": "Triage tiers from the process map.",
+      "enum": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "DROP"
+      ],
+      "title": "Tier",
+      "type": "string"
+    },
+    "TraceabilityEntry": {
+      "additionalProperties": false,
+      "description": "Links a payload field back to the source text.",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "source_snippet": {
+          "title": "Source Snippet",
+          "type": "string"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "method": {
+          "default": "fallback",
+          "enum": [
+            "llm",
+            "fallback",
+            "normalized",
+            "default"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "field",
+        "source_snippet"
+      ],
+      "title": "TraceabilityEntry",
+      "type": "object"
+    },
+    "Triage": {
+      "additionalProperties": false,
+      "description": "The recommended tier, its basis and the required next action.",
+      "properties": {
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "tier_label": {
+          "title": "Tier Label",
+          "type": "string"
+        },
+        "required_action": {
+          "title": "Required Action",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "rule",
+            "provisional_score_band",
+            "single_request_proxy"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "analyst_confirmation_required": {
+          "default": true,
+          "title": "Analyst Confirmation Required",
+          "type": "boolean"
+        },
+        "portfolio_rank_required": {
+          "default": false,
+          "title": "Portfolio Rank Required",
+          "type": "boolean"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rationale"
+        }
+      },
+      "required": [
+        "tier",
+        "tier_label",
+        "required_action",
+        "basis"
+      ],
+      "title": "Triage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "MOCK contract for the clarity_demand object produced by the plug-in. It is a stand-in pending confirmation of the CA Clarity version and demand object schema (PRD open item). Replace this schema with the confirmed one before integrating with a real Clarity instance.",
+  "properties": {
+    "demand_id": {
+      "title": "Demand Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "sponsor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sponsor"
+    },
+    "business_unit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Business Unit"
+    },
+    "request_type": {
+      "$ref": "#/$defs/RequestType"
+    },
+    "requested_start_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Requested Start Date"
+    },
+    "requested_end_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Requested End Date"
+    },
+    "status": {
+      "$ref": "#/$defs/ReviewStatus",
+      "default": "pending_pmo_review"
+    },
+    "priority_score": {
+      "maximum": 10.0,
+      "minimum": 0.4,
+      "title": "Priority Score",
+      "type": "number"
+    },
+    "ratings": {
+      "$ref": "#/$defs/Ratings"
+    },
+    "triage": {
+      "$ref": "#/$defs/Triage"
+    },
+    "strategic_objectives": {
+      "items": {
+        "$ref": "#/$defs/StrategicObjectiveMatch"
+      },
+      "title": "Strategic Objectives",
+      "type": "array"
+    },
+    "financial_forecast": {
+      "$ref": "#/$defs/FinancialForecast"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/ResourceLine"
+      },
+      "title": "Resources",
+      "type": "array"
+    },
+    "completeness": {
+      "$ref": "#/$defs/Completeness"
+    },
+    "traceability": {
+      "items": {
+        "$ref": "#/$defs/TraceabilityEntry"
+      },
+      "title": "Traceability",
+      "type": "array"
+    },
+    "audit_log": {
+      "items": {
+        "$ref": "#/$defs/AuditEntry"
+      },
+      "title": "Audit Log",
+      "type": "array"
+    }
+  },
+  "required": [
+    "demand_id",
+    "name",
+    "description",
+    "request_type",
+    "priority_score",
+    "ratings",
+    "triage",
+    "financial_forecast",
+    "completeness"
+  ],
+  "title": "CA Clarity Demand (mock v1)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/clarity-demand.mock.v1.json"
+}

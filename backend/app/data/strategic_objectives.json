@@ -1,0 +1,46 @@
+{
+  "version": "1.0.0",
+  "source": "Mock list pending confirmation of the organisation's current strategic objectives (PRD open item).",
+  "objectives": [
+    {
+      "id": "SO-01",
+      "name": "Improve operational efficiency",
+      "description": "Reduce manual effort, cycle time and cost across business processes."
+    },
+    {
+      "id": "SO-02",
+      "name": "Enhance customer and employee experience",
+      "description": "Make interactions simpler, faster and more consistent."
+    },
+    {
+      "id": "SO-03",
+      "name": "Strengthen data-driven decision making",
+      "description": "Improve access to trusted data, analytics and reporting."
+    },
+    {
+      "id": "SO-04",
+      "name": "Ensure regulatory compliance and security",
+      "description": "Meet obligations and reduce technology and data risk."
+    },
+    {
+      "id": "SO-05",
+      "name": "Grow revenue and market share",
+      "description": "Create new value for customers and expand into new markets."
+    },
+    {
+      "id": "SO-06",
+      "name": "Modernise technology platforms",
+      "description": "Reduce technical debt and retire unsupported systems."
+    },
+    {
+      "id": "SO-07",
+      "name": "Attract, develop and retain talent",
+      "description": "Build the capabilities and engagement needed to deliver the strategy."
+    },
+    {
+      "id": "SO-08",
+      "name": "Advance sustainability and ESG goals",
+      "description": "Reduce environmental impact and improve governance outcomes."
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "version": "1.0.0",
+  "formula": "(impact + urgency) / effort",
+  "score_range": {
+    "min": 0.4,
+    "max": 10.0,
+    "precision": 2
+  },
+  "scales": {
+    "impact": {
+      "min": 1,
+      "max": 5,
+      "reflects": "Strategic alignment and financial value"
+    },
+    "urgency": {
+      "min": 1,
+      "max": 5,
+      "reflects": "Requested start and end dates and any stated risk"
+    },
+    "effort": {
+      "min": 1,
+      "max": 5,
+      "reflects": "Roles, FTE and duration; higher effort lowers the score"
+    }
+  },
+  "bands": {
+    "high": {
+      "min": 4.5,
+      "max": 5.0
+    },
+    "low": {
+      "min": 1.0,
+      "max_exclusive": 2.0
+    },
+    "mid": {
+      "min": 2.0,
+      "max_exclusive": 4.5
+    }
+  },
+  "tiers": [
+    {
+      "id": "P1",
+      "label": "Critical / Fast-Track",
+      "rule": "High impact AND high urgency AND effort not high. Single-request proxy; portfolio ranking is preferred.",
+      "action": "Start immediately; pause lower-priority work if needed.",
+      "basis": "single_request_proxy"
+    },
+    {
+      "id": "P2",
+      "label": "Quick Wins",
+      "rule": "High impact AND low effort.",
+      "action": "Schedule into the very next sprint or work cycle.",
+      "basis": "rule"
+    },
+    {
+      "id": "P3",
+      "label": "Strategic / Planned",
+      "rule": "High impact AND high effort.",
+      "action": "Add to the formal roadmap; break into smaller phases.",
+      "basis": "rule"
+    },
+    {
+      "id": "P4",
+      "label": "Backlog / Defer",
+      "rule": "Low impact AND low urgency.",
+      "action": "Place in the backlog; review quarterly.",
+      "basis": "rule"
+    },
+    {
+      "id": "DROP",
+      "label": "Drop / Reject",
+      "rule": "Low impact AND high effort.",
+      "action": "Decline the request and document the rationale.",
+      "basis": "rule"
+    }
+  ],
+  "tier_precedence": [
+    "DROP",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "PROVISIONAL_MIDRANGE"
+  ],
+  "provisional_midrange_rules": [
+    {
+      "condition": "score >= 3.0 AND effort < 4.5",
+      "tier": "P2"
+    },
+    {
+      "condition": "score >= 3.0 AND effort >= 4.5",
+      "tier": "P3"
+    },
+    {
+      "condition": "score >= 1.5",
+      "tier": "P4"
+    },
+    {
+      "condition": "score < 1.5",
+      "tier": "DROP"
+    }
+  ],
+  "notes": [
+    "High means a rating of 4.5 to 5; low means 1 to less than 2.",
+    "Mid-range ratings (2 to less than 4.5) are provisionally mapped by score band and flagged for analyst confirmation.",
+    "P1 is defined by portfolio rank in the process map; the single-request proxy is flagged with portfolio_rank_required.",
+    "The PMO analyst confirms every tier before anything is submitted."
+  ]
+}

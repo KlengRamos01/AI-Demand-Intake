@@ -1,0 +1,1049 @@
+openapi: 3.1.0
+info:
+  title: AI Demand Intake Plug-in for CA Clarity
+  description: Reference implementation of the AI Demand Intake plug-in. It turns
+    a natural-language request into a validated, scored, Clarity-ready demand payload
+    with source traceability, an audit log and a PMO review gate. The CA Clarity demand
+    schema is a documented mock pending confirmation of the target Clarity version
+    and demand object.
+  contact:
+    name: Business Process Excellence
+  version: 1.0.0
+paths:
+  /api/v1/strategic-objectives:
+    get:
+      tags:
+      - reference data
+      summary: List the organisation's strategic objectives
+      description: Returns the strategic objectives used to map each request. The
+        list is a mock pending confirmation of the organisation's current objectives
+        (PRD open item).
+      operationId: get_strategic_objectives_api_v1_strategic_objectives_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Strategic Objectives Api V1 Strategic Objectives
+                  Get
+  /api/v1/schema/clarity-demand:
+    get:
+      tags:
+      - contract
+      summary: Return the mock CA Clarity demand JSON Schema
+      description: The schema is generated from the canonical Pydantic model so the
+        contract cannot drift. It is labelled as a mock until the Clarity version
+        and demand object are confirmed.
+      operationId: get_clarity_demand_schema_api_v1_schema_clarity_demand_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Clarity Demand Schema Api V1 Schema Clarity Demand
+                  Get
+  /api/v1/meta/scoring-rubric:
+    get:
+      tags:
+      - contract
+      summary: Return the priority-scoring rubric and tier rules
+      description: Documents the score formula, the 1-5 rating scales, the high/low
+        bands, the tier rules and the provisional mid-range mapping.
+      operationId: get_scoring_rubric_api_v1_meta_scoring_rubric_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Scoring Rubric Api V1 Meta Scoring Rubric Get
+  /api/v1/intake/parse:
+    post:
+      tags:
+      - intake
+      summary: Parse a natural-language request into a Clarity-ready payload
+      description: 'Runs the full pipeline: extraction (Gemini with a deterministic
+        fallback), completeness validation and PMO brief, financial and resource normalisation,
+        scoring and tiering, and payload generation. The payload is held at the PMO
+        review gate; nothing is submitted to Clarity.'
+      operationId: parse_intake_api_v1_intake_parse_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntakeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandPayload'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/intake:
+    get:
+      tags:
+      - intake
+      summary: List generated demand payloads (newest first)
+      operationId: list_intake_api_v1_intake_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeListResponse'
+  /api/v1/intake/{demand_id}:
+    get:
+      tags:
+      - intake
+      summary: Retrieve a generated demand payload
+      operationId: get_intake_api_v1_intake__demand_id__get
+      parameters:
+      - name: demand_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Demand Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandPayload'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/intake/{demand_id}/approve:
+    post:
+      tags:
+      - review
+      summary: PMO approval gate (mock; nothing is submitted)
+      description: 'Records the PMO analyst''s approval and optional tier override
+        in the audit log. This is a mock gate: no Clarity submission is attempted.'
+      operationId: approve_intake_api_v1_intake__demand_id__approve_post
+      parameters:
+      - name: demand_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Demand Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /:
+    get:
+      tags:
+      - ops
+      summary: Service banner
+      operationId: root__get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Root  Get
+  /health:
+    get:
+      tags:
+      - ops
+      summary: Liveness and configuration probe
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Health Get
+components:
+  schemas:
+    ApprovalRequest:
+      properties:
+        approved_by:
+          type: string
+          minLength: 1
+          title: Approved By
+          description: Analyst name or email.
+        confirmed_tier:
+          anyOf:
+          - $ref: '#/components/schemas/Tier'
+          - type: 'null'
+          description: Optional tier override. When omitted the recommended tier stands.
+        confirmed_values:
+          anyOf:
+          - $ref: '#/components/schemas/DemandEdits'
+          - type: 'null'
+          description: Extracted values reviewed by the analyst. Sent together with
+            the tier so corrections and acceptance are recorded in one action.
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+          description: Optional analyst note.
+      additionalProperties: false
+      type: object
+      required:
+      - approved_by
+      title: ApprovalRequest
+      description: PMO analyst confirmation of a payload.
+    ApprovalResponse:
+      properties:
+        demand_id:
+          type: string
+          title: Demand Id
+        review:
+          $ref: '#/components/schemas/ReviewState'
+        message:
+          type: string
+          title: Message
+          default: Extracted values and tier accepted for Clarity import (mock). Nothing
+            was submitted.
+      additionalProperties: false
+      type: object
+      required:
+      - demand_id
+      - review
+      title: ApprovalResponse
+      description: Result of the mock PMO approval action.
+    AuditEntry:
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+        actor:
+          type: string
+          title: Actor
+        action:
+          type: string
+          title: Action
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - timestamp
+      - actor
+      - action
+      title: AuditEntry
+      description: One immutable entry in the payload audit log.
+    ClarityDemand:
+      properties:
+        demand_id:
+          type: string
+          title: Demand Id
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+        sponsor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sponsor
+        business_unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Business Unit
+        request_type:
+          $ref: '#/components/schemas/RequestType'
+        requested_start_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Requested Start Date
+        requested_end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Requested End Date
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+          default: pending_pmo_review
+        priority_score:
+          type: number
+          maximum: 10.0
+          minimum: 0.4
+          title: Priority Score
+        ratings:
+          $ref: '#/components/schemas/Ratings'
+        triage:
+          $ref: '#/components/schemas/Triage'
+        strategic_objectives:
+          items:
+            $ref: '#/components/schemas/StrategicObjectiveMatch'
+          type: array
+          title: Strategic Objectives
+        financial_forecast:
+          $ref: '#/components/schemas/FinancialForecast'
+        resources:
+          items:
+            $ref: '#/components/schemas/ResourceLine'
+          type: array
+          title: Resources
+        completeness:
+          $ref: '#/components/schemas/Completeness'
+        traceability:
+          items:
+            $ref: '#/components/schemas/TraceabilityEntry'
+          type: array
+          title: Traceability
+        audit_log:
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          type: array
+          title: Audit Log
+      additionalProperties: false
+      type: object
+      required:
+      - demand_id
+      - name
+      - description
+      - request_type
+      - priority_score
+      - ratings
+      - triage
+      - financial_forecast
+      - completeness
+      title: ClarityDemand
+      description: 'The demand record the plug-in prepares for CA Clarity.
+
+
+        The field set is a documented mock (``schema_source: "mock"``) because the
+
+        target Clarity version and demand object are not yet confirmed. The
+
+        assessment fields (ratings, triage, completeness, traceability, audit log)
+
+        are carried alongside because the PRD requires them in the payload.'
+    Completeness:
+      properties:
+        is_complete:
+          type: boolean
+          title: Is Complete
+        missing_fields:
+          items:
+            type: string
+          type: array
+          title: Missing Fields
+        follow_up_brief:
+          items:
+            $ref: '#/components/schemas/FollowUpItem'
+          type: array
+          title: Follow Up Brief
+        flagged_to_analyst:
+          type: boolean
+          title: Flagged To Analyst
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - is_complete
+      title: Completeness
+      description: Outcome of the Clarity required-field validation.
+    DemandEdits:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Name
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Description
+        sponsor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sponsor
+        business_unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Business Unit
+        request_type:
+          anyOf:
+          - $ref: '#/components/schemas/RequestType'
+          - type: 'null'
+        requested_start_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Requested Start Date
+        requested_end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Requested End Date
+        financial_forecast:
+          anyOf:
+          - $ref: '#/components/schemas/FinancialEdit'
+          - type: 'null'
+        resources:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ResourceLine'
+            type: array
+          - type: 'null'
+          title: Resources
+      additionalProperties: false
+      type: object
+      title: DemandEdits
+      description: Analyst-reviewed extracted values accepted with the tier.
+    DemandPayload:
+      properties:
+        schema_version:
+          type: string
+          title: Schema Version
+          default: 1.0.0
+        meta:
+          $ref: '#/components/schemas/PayloadMeta'
+        clarity_demand:
+          $ref: '#/components/schemas/ClarityDemand'
+        review:
+          $ref: '#/components/schemas/ReviewState'
+      additionalProperties: false
+      type: object
+      required:
+      - meta
+      - clarity_demand
+      - review
+      title: DemandPayload
+      description: The complete response returned by the intake pipeline.
+    ExtractionSource:
+      type: string
+      enum:
+      - llm
+      - fallback
+      - hybrid
+      title: ExtractionSource
+      description: Where the structured fields came from.
+    FinancialEdit:
+      properties:
+        currency:
+          anyOf:
+          - type: string
+            maxLength: 3
+            minLength: 3
+          - type: 'null'
+          title: Currency
+        fiscal_period:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fiscal Period
+        capex:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Capex
+        opex:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Opex
+        benefit:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Benefit
+      additionalProperties: false
+      type: object
+      title: FinancialEdit
+      description: Analyst corrections to the financial forecast.
+    FinancialForecast:
+      properties:
+        currency:
+          type: string
+          maxLength: 3
+          minLength: 3
+          title: Currency
+          default: USD
+        fiscal_period:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fiscal Period
+          description: e.g. FY2027-Q1; null when unconfirmed
+        capex:
+          type: number
+          minimum: 0.0
+          title: Capex
+          default: 0.0
+        opex:
+          type: number
+          minimum: 0.0
+          title: Opex
+          default: 0.0
+        benefit:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Benefit
+        confidence:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Confidence
+          default: 0.0
+        unconfirmed:
+          type: boolean
+          title: Unconfirmed
+          default: false
+      additionalProperties: false
+      type: object
+      title: FinancialForecast
+      description: Structured, fiscal-period financial forecast.
+    FollowUpItem:
+      properties:
+        field:
+          type: string
+          title: Field
+          description: Payload field path, e.g. financial_forecast.benefit
+        question:
+          type: string
+          title: Question
+          description: Question the PMO analyst should ask the requester
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+          description: Why the field is required
+        requester:
+          anyOf:
+          - $ref: '#/components/schemas/Requester'
+          - type: 'null'
+        contact_available:
+          type: boolean
+          title: Contact Available
+          default: false
+        is_ambiguous:
+          type: boolean
+          title: Is Ambiguous
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - field
+      - question
+      title: FollowUpItem
+      description: One missing or ambiguous field and the question the PMO should
+        ask.
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    IntakeListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/IntakeSummary'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: IntakeListResponse
+      description: List of generated demands, newest first.
+    IntakeRequest:
+      properties:
+        raw_text:
+          type: string
+          minLength: 1
+          title: Raw Text
+          description: 'Free-text request: pasted email, chat message, form text or
+            notes.'
+        requester:
+          anyOf:
+          - $ref: '#/components/schemas/Requester'
+          - type: 'null'
+          description: Requester contact details used in the PMO follow-up brief.
+        source_channel:
+          type: string
+          title: Source Channel
+          description: 'Where the request came from: email | chat | form | paste.'
+          default: paste
+        requested_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requested By
+          description: Name of the person or team submitting the request.
+        portfolio:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Portfolio
+          description: Optional portfolio hint supplied by the requester.
+        currency:
+          type: string
+          maxLength: 3
+          minLength: 3
+          title: Currency
+          description: ISO 4217 currency code.
+          default: USD
+      additionalProperties: false
+      type: object
+      required:
+      - raw_text
+      title: IntakeRequest
+      description: A free-text demand request plus optional requester details.
+      examples:
+      - raw_text: 'Subject: Customer self-service portal
+
+
+          From: Dana Whitfield, Customer Operations
+
+
+          We need a self-service portal so customers can update their details without
+          calling the contact centre. We think it will take about two developers and
+          a designer for three months. Budget is around USD 120k. Target go-live is
+          Q2 2027. This supports our customer experience and efficiency goals.'
+        requester:
+          business_unit: Customer Operations
+          email: dana.whitfield@example.com
+          name: Dana Whitfield
+          phone: +1 555 0100
+        source_channel: email
+    IntakeSummary:
+      properties:
+        demand_id:
+          type: string
+          title: Demand Id
+        name:
+          type: string
+          title: Name
+        tier:
+          $ref: '#/components/schemas/Tier'
+        priority_score:
+          type: number
+          title: Priority Score
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        extraction_source:
+          $ref: '#/components/schemas/ExtractionSource'
+      additionalProperties: false
+      type: object
+      required:
+      - demand_id
+      - name
+      - tier
+      - priority_score
+      - status
+      - created_at
+      - extraction_source
+      title: IntakeSummary
+      description: Compact row for the intake queue.
+    PayloadMeta:
+      properties:
+        demand_id:
+          type: string
+          title: Demand Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        schema_version:
+          type: string
+          title: Schema Version
+          default: 1.0.0
+        schema_source:
+          type: string
+          enum:
+          - mock
+          - clarity
+          title: Schema Source
+          default: mock
+        extraction_source:
+          $ref: '#/components/schemas/ExtractionSource'
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        pipeline_version:
+          type: string
+          title: Pipeline Version
+          default: 1.0.0
+        processing_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Processing Ms
+        warnings:
+          items:
+            type: string
+          type: array
+          title: Warnings
+      additionalProperties: false
+      type: object
+      required:
+      - demand_id
+      - created_at
+      - extraction_source
+      title: PayloadMeta
+      description: Provenance and processing metadata for a payload.
+    Rating:
+      properties:
+        value:
+          type: number
+          maximum: 5.0
+          minimum: 1.0
+          title: Value
+          description: 1-5 scale; 0.5 increments allowed
+        rationale:
+          type: string
+          minLength: 1
+          title: Rationale
+          description: Why this rating was given
+      additionalProperties: false
+      type: object
+      required:
+      - value
+      - rationale
+      title: Rating
+      description: A single 1-5 rating with written rationale.
+    Ratings:
+      properties:
+        impact:
+          $ref: '#/components/schemas/Rating'
+        urgency:
+          $ref: '#/components/schemas/Rating'
+        effort:
+          $ref: '#/components/schemas/Rating'
+      additionalProperties: false
+      type: object
+      required:
+      - impact
+      - urgency
+      - effort
+      title: Ratings
+      description: The three 1-5 inputs to the priority score.
+    RequestType:
+      type: string
+      enum:
+      - new_capability
+      - enhancement
+      - compliance
+      - infrastructure
+      - research
+      - other
+      title: RequestType
+      description: Clarity request type.
+    Requester:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phone
+        business_unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Business Unit
+      additionalProperties: false
+      type: object
+      title: Requester
+      description: Requester contact details used in the PMO follow-up brief.
+    ResourceLine:
+      properties:
+        role:
+          type: string
+          title: Role
+        fte_min:
+          type: number
+          minimum: 0.0
+          title: Fte Min
+        fte_max:
+          type: number
+          minimum: 0.0
+          title: Fte Max
+        duration_weeks_min:
+          type: integer
+          minimum: 0.0
+          title: Duration Weeks Min
+        duration_weeks_max:
+          type: integer
+          minimum: 0.0
+          title: Duration Weeks Max
+        confidence:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Confidence
+          default: 0.0
+        unconfirmed:
+          type: boolean
+          title: Unconfirmed
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      - fte_min
+      - fte_max
+      - duration_weeks_min
+      - duration_weeks_max
+      title: ResourceLine
+      description: A normalised resource ask with role, FTE and duration ranges.
+    ReviewState:
+      properties:
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+          default: pending_pmo_review
+        required:
+          type: boolean
+          title: Required
+          default: true
+        approved_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved By
+        approved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Approved At
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      title: ReviewState
+      description: The PMO review gate. Nothing is submitted until this is approved.
+    ReviewStatus:
+      type: string
+      enum:
+      - pending_pmo_review
+      - approved
+      - returned_for_correction
+      title: ReviewStatus
+      description: State of the PMO review gate.
+    StrategicObjectiveMatch:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        confidence:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Confidence
+          default: 0.0
+        rationale:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rationale
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      title: StrategicObjectiveMatch
+      description: A mapping between the request and a strategic objective.
+    Tier:
+      type: string
+      enum:
+      - P1
+      - P2
+      - P3
+      - P4
+      - DROP
+      title: Tier
+      description: Triage tiers from the process map.
+    TraceabilityEntry:
+      properties:
+        field:
+          type: string
+          title: Field
+        source_snippet:
+          type: string
+          title: Source Snippet
+        start:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start
+        end:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End
+        method:
+          type: string
+          enum:
+          - llm
+          - fallback
+          - normalized
+          - default
+          title: Method
+          default: fallback
+        confidence:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Confidence
+          default: 0.0
+      additionalProperties: false
+      type: object
+      required:
+      - field
+      - source_snippet
+      title: TraceabilityEntry
+      description: Links a payload field back to the source text.
+    Triage:
+      properties:
+        tier:
+          $ref: '#/components/schemas/Tier'
+        tier_label:
+          type: string
+          title: Tier Label
+        required_action:
+          type: string
+          title: Required Action
+        basis:
+          type: string
+          enum:
+          - rule
+          - provisional_score_band
+          - single_request_proxy
+          title: Basis
+        analyst_confirmation_required:
+          type: boolean
+          title: Analyst Confirmation Required
+          default: true
+        portfolio_rank_required:
+          type: boolean
+          title: Portfolio Rank Required
+          default: false
+        rationale:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rationale
+      additionalProperties: false
+      type: object
+      required:
+      - tier
+      - tier_label
+      - required_action
+      - basis
+      title: Triage
+      description: The recommended tier, its basis and the required next action.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
