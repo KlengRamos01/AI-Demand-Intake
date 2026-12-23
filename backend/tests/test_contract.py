@@ -14,7 +14,9 @@ def test_health() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["schema_source"] == "mock"
+    assert body["schema_source"] == "clarity"
+    assert body["open_items_ready"] is True
+    assert body["open_items_resolved"] == body["open_items_total"]
 
 
 def test_root_banner() -> None:
@@ -36,16 +38,24 @@ def test_scoring_rubric() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["formula"] == "(impact + urgency) / effort"
-    assert {tier["id"] for tier in body["tiers"]} == {"P1", "P2", "P3", "P4", "DROP"}
+    assert {tier["id"] for tier in body["tiers"]} == {
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "DEFER",
+        "DROP",
+    }
 
 
-def test_clarity_schema_is_generated() -> None:
+def test_clarity_schema_is_confirmed_and_generated() -> None:
     response = client.get("/api/v1/schema/clarity-demand")
     assert response.status_code == 200
     body = response.json()
-    assert body["title"] == "CA Clarity Demand (mock v1)"
+    assert body["title"] == "CA Clarity Demand (v1)"
     assert "properties" in body
     assert "priority_score" in body["properties"]
+    assert "DEFER" in body["$defs"]["Tier"]["enum"]
 
 
 def test_openapi_contains_reference_endpoints() -> None:

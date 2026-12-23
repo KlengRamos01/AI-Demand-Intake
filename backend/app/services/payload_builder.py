@@ -144,6 +144,7 @@ def build_payload(
     meta = PayloadMeta(
         demand_id=demand_id,
         created_at=now,
+        schema_source=settings.clarity_schema_source,
         extraction_source=normalized.extraction_source,
         model=normalized.model,
         pipeline_version=settings.pipeline_version,

@@ -8,7 +8,7 @@ Run this after any change to the Pydantic models or routes:
 It writes:
 
 * ``openapi.yaml`` and ``openapi.json`` at the backend root
-* ``app/data/clarity_demand_schema.json`` (the mock Clarity demand schema)
+* ``app/data/clarity_demand_schema.json`` (the generated mock Clarity schema)
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.contracts import clarity_demand_json_schema  # noqa: E402
+from app.contracts import mock_clarity_demand_json_schema  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -31,7 +31,8 @@ def export_clarity_schema() -> Path:
     output = ROOT / "app" / "data" / "clarity_demand_schema.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
-        json.dumps(clarity_demand_json_schema(), indent=2) + "\n", encoding="utf-8"
+        json.dumps(mock_clarity_demand_json_schema(), indent=2) + "\n",
+        encoding="utf-8",
     )
     return output
 

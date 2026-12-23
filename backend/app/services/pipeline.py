@@ -26,7 +26,14 @@ async def process_intake(
     urgency = normalized.ratings.urgency.value
     effort = normalized.ratings.effort.value
     score = compute_score(impact, urgency, effort)
-    triage = decide_tier(impact, urgency, effort, score)
+    triage = decide_tier(
+        impact,
+        urgency,
+        effort,
+        score,
+        portfolio_rank=request.portfolio_rank,
+        portfolio_size=request.portfolio_size,
+    )
 
     processing_ms = int((perf_counter() - started) * 1000)
     return build_payload(

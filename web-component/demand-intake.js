@@ -16,6 +16,7 @@ const TIER_ACTIONS = {
   P2: "Schedule into the very next sprint or work cycle.",
   P3: "Add to the formal roadmap; break into smaller phases.",
   P4: "Place in the backlog; review quarterly.",
+  DEFER: "Defer; revisit when capacity or priorities change.",
   DROP: "Decline the request and document the rationale.",
 };
 

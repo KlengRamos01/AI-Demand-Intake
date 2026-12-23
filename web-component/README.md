@@ -77,8 +77,8 @@ intake.addEventListener("demand-parsed", (event) => {
 - The priority score with the three rating rationales and bars.
 - The recommended tier, its basis (`rule`, `provisional_score_band` or
   `single_request_proxy`), any confirmation or portfolio-ranking flags, and a
-  collapsible tier guide explaining what P1–Drop mean, with the selected tier
-  highlighted.
+  collapsible tier guide explaining all tiers including P4 Backlog and Defer,
+  with the selected tier highlighted.
 - A consolidated Clarifications block, shown before the detail sections, listing
   missing and ambiguous fields with readable labels and the requester's
   follow-up contact shown once rather than per item.

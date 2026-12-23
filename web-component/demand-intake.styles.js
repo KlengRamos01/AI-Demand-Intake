@@ -427,6 +427,11 @@ export const CSS = `
     color: var(--adi-warn);
   }
 
+  .tier-defer {
+    background: #f4f3ff;
+    color: #5925dc;
+  }
+
   .tier-drop {
     background: #f2f4f7;
     color: #344054;

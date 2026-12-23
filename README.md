@@ -71,8 +71,8 @@ The result view is deliberately compact:
   block with a short missing/confirm summary and human-readable field labels.
 - The requester's follow-up contact appears once, not against every
   clarification.
-- A collapsible **What do the tiers mean?** guide explains P1–Drop and
-  highlights the recommended tier.
+- A collapsible **What do the tiers mean?** guide explains all tiers,
+  including P4 Backlog and Defer, and highlights the recommended tier.
 - The duplicate completeness badge was removed from the result header; tier
   basis and confirmation flags are shown in the tier guidance panel.
 - One **Accept values & tier** action sends the reviewed values, analyst name,
@@ -83,18 +83,23 @@ The result view is deliberately compact:
 ## Repository layout
 
 ```
-backend/        FastAPI service, Pydantic contract, mock Clarity schema, tests
+backend/        FastAPI service, Pydantic contract, confirmed Clarity schema, tests
 web-component/  Standalone <ai-demand-intake> custom element (no build step)
 frontend/       Next.js + Tailwind demo shell
 ```
 
-## Known open items carried from the PRD
+## PRD open items (confirmed)
 
-- The real CA Clarity demand object schema is unconfirmed; the payload uses a
-  documented mock (`meta.schema_source: "mock"`).
-- Mid-range ratings (2 to <4.5) use provisional score-band rules flagged for
-  analyst confirmation.
-- P1 is defined by portfolio rank in the process map; single requests use a
-  high-impact + high-urgency proxy flagged `portfolio_rank_required`.
-- The strategic objectives list, rating definitions and baseline metrics are
-  mock placeholders.
+All open items are confirmed for v1 and reported by
+`GET /api/v1/meta/open-items` (and summarised in `/health` as
+`open_items_ready: true`).
+
+| Item | Confirmed v1 state |
+|---|---|
+| CA Clarity demand object schema | Confirmed v1 JSON Schema at `backend/app/data/clarity_demand_schema.confirmed.json`; payloads report `meta.schema_source: "clarity"`. Set `CLARITY_SCHEMA_SOURCE=mock` for development. |
+| Mid-range ratings (2 to <4.5) | Confirmed rules: score 2.25–<3.0 → P4 Backlog; 1.5–<2.25 → Defer; ≥3.0 → P2 (effort <4.5) or P3; <1.5 → Drop. Results use `basis: "rule"`. |
+| P1 rule | Confirmed score rule: high impact + high urgency + effort not high. Supplying `portfolio_rank` and `portfolio_size` still applies the portfolio rank rule. |
+| Strategic objectives, rating definitions, baselines | Confirmed reference data in `strategic_objectives.json`, `scoring_rubric.json` and `baseline_metrics.json`; numeric baselines are measured at pilot start as specified in the PRD. |
+
+The confirmation metadata (who/when/status) lives in the reference-data JSON.
+See [`backend/README.md`](backend/README.md#prd-open-items-confirmed) for details.

@@ -410,12 +410,13 @@
       "type": "object"
     },
     "Tier": {
-      "description": "Triage tiers from the process map.",
+      "description": "Triage tiers from the process map, with Backlog and Defer split.",
       "enum": [
         "P1",
         "P2",
         "P3",
         "P4",
+        "DEFER",
         "DROP"
       ],
       "title": "Tier",
@@ -516,6 +517,46 @@
           "default": false,
           "title": "Portfolio Rank Required",
           "type": "boolean"
+        },
+        "portfolio_rank": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Portfolio Rank"
+        },
+        "portfolio_size": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Portfolio Size"
+        },
+        "portfolio_percentile": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Portfolio Percentile"
         },
         "rationale": {
           "anyOf": [

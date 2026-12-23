@@ -1,5 +1,9 @@
 {
   "version": "1.0.0",
+  "status": "confirmed",
+  "confirmed_by": "Business owner",
+  "confirmed_at": "2026-12-23",
+  "confirmation_notes": "Rating definitions, mid-range Backlog/Defer rules and the P1 score rule confirmed for v1.",
   "formula": "(impact + urgency) / effort",
   "score_range": {
     "min": 0.4,
@@ -23,6 +27,34 @@
       "reflects": "Roles, FTE and duration; higher effort lowers the score"
     }
   },
+  "rating_definitions": {
+    "status": "confirmed",
+    "confirmed_by": "Business owner",
+    "confirmed_at": "2026-12-23",
+    "scales": {
+      "impact": {
+        "1": "Minimal strategic or financial value; optional or low-priority work.",
+        "2": "Limited evidence of strategic or financial value.",
+        "3": "Supports a strategic objective or has some stated financial value.",
+        "4": "Supports strategic objectives with clear financial or customer value.",
+        "5": "Supports multiple strategic objectives with major, quantified value or executive sponsorship."
+      },
+      "urgency": {
+        "1": "No target date, deadline or risk stated.",
+        "2": "Target completion more than a year away with no stated risk.",
+        "3": "Target completion within 4 to 12 months, or a requested start without a completion date.",
+        "4": "Target completion within 2 to 4 months, or a stated risk or compliance driver.",
+        "5": "Target completion within 60 days, or a regulatory/contractual deadline or breach risk."
+      },
+      "effort": {
+        "1": "Up to about 4 FTE-weeks; small, single-role change.",
+        "2": "About 5 to 12 FTE-weeks; a small team for a few weeks.",
+        "3": "About 13 to 26 FTE-weeks; a modest project.",
+        "4": "About 27 to 52 FTE-weeks; a significant multi-role project.",
+        "5": "More than 52 FTE-weeks; a large programme or multi-quarter effort."
+      }
+    }
+  },
   "bands": {
     "high": {
       "min": 4.5,
@@ -43,7 +75,7 @@
       "label": "Critical / Fast-Track",
       "rule": "High impact AND high urgency AND effort not high. Single-request proxy; portfolio ranking is preferred.",
       "action": "Start immediately; pause lower-priority work if needed.",
-      "basis": "single_request_proxy"
+      "basis": "rule"
     },
     {
       "id": "P2",
@@ -61,15 +93,22 @@
     },
     {
       "id": "P4",
-      "label": "Backlog / Defer",
-      "rule": "Low impact AND low urgency.",
+      "label": "Backlog",
+      "rule": "Low impact AND low urgency, or the upper mid-range score band (2.25 to less than 3.0).",
       "action": "Place in the backlog; review quarterly.",
+      "basis": "rule"
+    },
+    {
+      "id": "DEFER",
+      "label": "Defer",
+      "rule": "Lower mid-range score band (1.5 to less than 2.25).",
+      "action": "Defer; revisit when capacity or priorities change.",
       "basis": "rule"
     },
     {
       "id": "DROP",
       "label": "Drop / Reject",
-      "rule": "Low impact AND high effort.",
+      "rule": "Low impact AND high effort, or score below 1.5.",
       "action": "Decline the request and document the rationale.",
       "basis": "rule"
     }
@@ -80,30 +119,59 @@
     "P2",
     "P3",
     "P4",
-    "PROVISIONAL_MIDRANGE"
+    "DEFER",
+    "MIDRANGE"
   ],
-  "provisional_midrange_rules": [
-    {
-      "condition": "score >= 3.0 AND effort < 4.5",
-      "tier": "P2"
+  "p1_policy": {
+    "status": "confirmed",
+    "confirmed_by": "Business owner",
+    "confirmed_at": "2026-12-23",
+    "portfolio_rank_required": false,
+    "portfolio_rank_top_fraction": 0.15,
+    "score_rule": {
+      "min_impact": 4.5,
+      "min_urgency": 4.5,
+      "max_effort_exclusive": 4.5
     },
-    {
-      "condition": "score >= 3.0 AND effort >= 4.5",
-      "tier": "P3"
-    },
-    {
-      "condition": "score >= 1.5",
-      "tier": "P4"
-    },
-    {
-      "condition": "score < 1.5",
-      "tier": "DROP"
-    }
-  ],
+    "notes": "Confirmed score rule: high impact AND high urgency AND effort not high. When portfolio_rank and portfolio_size are supplied, the top portfolio rank fraction is still applied as the P1 rule."
+  },
+  "midrange_policy": {
+    "status": "confirmed",
+    "confirmed_by": "Business owner",
+    "confirmed_at": "2026-12-23",
+    "confirmation_required": false,
+    "rules": [
+      {
+        "min_score": 3.0,
+        "max_effort_exclusive": 4.5,
+        "tier": "P2"
+      },
+      {
+        "min_score": 3.0,
+        "tier": "P3"
+      },
+      {
+        "min_score": 2.25,
+        "max_score_exclusive": 3.0,
+        "tier": "P4"
+      },
+      {
+        "min_score": 1.5,
+        "max_score_exclusive": 2.25,
+        "tier": "DEFER"
+      },
+      {
+        "max_score_exclusive": 1.5,
+        "tier": "DROP"
+      }
+    ],
+    "notes": "Rules are evaluated in order. Scores 2.25 to less than 3.0 map to P4 Backlog; 1.5 to less than 2.25 map to Defer. Confirmed for v1."
+  },
   "notes": [
     "High means a rating of 4.5 to 5; low means 1 to less than 2.",
-    "Mid-range ratings (2 to less than 4.5) are provisionally mapped by score band and flagged for analyst confirmation.",
-    "P1 is defined by portfolio rank in the process map; the single-request proxy is flagged with portfolio_rank_required.",
+    "Mid-range combinations not covered by the process-map row rules use midrange_policy and are flagged provisional until confirmed.",
+    "P4 Backlog covers scores 2.25 to less than 3.0; Defer covers scores 1.5 to less than 2.25.",
+    "P1 uses the supplied portfolio rank when available; otherwise the score rule is flagged portfolio_rank_required until confirmed.",
     "The PMO analyst confirms every tier before anything is submitted."
   ]
 }

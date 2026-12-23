@@ -12,6 +12,7 @@ from ..schemas.common import (
     Rating,
     Tier,
 )
+from .reference_data import midrange_policy, p1_policy
 
 RISK_WORDS = (
     "urgent", "asap", "critical", "deadline", "penalty", "regulatory",
@@ -40,36 +41,109 @@ def compute_score(impact: float, urgency: float, effort: float) -> float:
     return round(min(10.0, max(0.4, score)), 2)
 
 
+DEFAULT_MIDRANGE_RULES: tuple[dict, ...] = (
+    {"min_score": 3.0, "max_effort_exclusive": 4.5, "tier": "P2"},
+    {"min_score": 3.0, "tier": "P3"},
+    {"min_score": 2.25, "max_score_exclusive": 3.0, "tier": "P4"},
+    {"min_score": 1.5, "max_score_exclusive": 2.25, "tier": "DEFER"},
+    {"max_score_exclusive": 1.5, "tier": "DROP"},
+)
+DEFAULT_P1_RULE = {
+    "min_impact": 4.5,
+    "min_urgency": 4.5,
+    "max_effort_exclusive": 4.5,
+}
+
+
+def _matches_rule(
+    rule: dict,
+    *,
+    score: float,
+    impact: float,
+    urgency: float,
+    effort: float,
+) -> bool:
+    """Evaluate one structured rule from the scoring rubric."""
+    checks = (
+        ("min_score", lambda v: score >= v),
+        ("max_score", lambda v: score <= v),
+        ("max_score_exclusive", lambda v: score < v),
+        ("min_impact", lambda v: impact >= v),
+        ("max_impact_exclusive", lambda v: impact < v),
+        ("min_urgency", lambda v: urgency >= v),
+        ("max_urgency_exclusive", lambda v: urgency < v),
+        ("min_effort", lambda v: effort >= v),
+        ("max_effort_exclusive", lambda v: effort < v),
+    )
+    return all(
+        comparator(float(rule[key]))
+        for key, comparator in checks
+        if key in rule
+    )
+
+
 def decide_tier(
-    impact: float, urgency: float, effort: float, score: float
+    impact: float,
+    urgency: float,
+    effort: float,
+    score: float,
+    *,
+    portfolio_rank: int | None = None,
+    portfolio_size: int | None = None,
 ) -> Triage:
-    """Apply the process-map rules, then the provisional mid-range rules."""
+    """Apply the process-map rules, then the rubric-driven policies.
+
+    High = 4.5-5, low = 1 to <2. Mid-range combinations use ``midrange_policy``
+    from ``scoring_rubric.json``. P1 uses a supplied portfolio ranking when
+    available, otherwise ``p1_policy`` decides between the single-request
+    proxy and a confirmed score rule.
+    """
     high = lambda value: value >= 4.5  # noqa: E731
     low = lambda value: value < 2.0  # noqa: E731
 
     tier: Tier
     basis: str
     portfolio_rank_required = False
+    portfolio_percentile: float | None = None
+    applied_portfolio_rank: int | None = None
+    applied_portfolio_size: int | None = None
+    policy = p1_policy()
+    p1_rule = {**DEFAULT_P1_RULE, **(policy.get("score_rule") or {})}
+    p1_status = policy.get("status", "single_request_proxy")
+    p1_matches = _matches_rule(
+        p1_rule, score=score, impact=impact, urgency=urgency, effort=effort
+    )
+
+    rank_available = portfolio_rank is not None and portfolio_size is not None
+    rank_is_top = False
+    if rank_available:
+        assert portfolio_rank is not None and portfolio_size is not None
+        top_fraction = float(policy.get("portfolio_rank_top_fraction", 0.15))
+        portfolio_percentile = round(portfolio_rank / portfolio_size * 100, 2)
+        rank_is_top = portfolio_rank / portfolio_size <= top_fraction
+        applied_portfolio_rank = portfolio_rank
+        applied_portfolio_size = portfolio_size
 
     if low(impact) and high(effort):
         tier, basis = Tier.DROP, "rule"
-    elif high(impact) and high(urgency) and not high(effort):
-        tier, basis = Tier.P1, "single_request_proxy"
-        portfolio_rank_required = True
-    elif high(impact) and low(effort):
-        tier, basis = Tier.P2, "rule"
-    elif high(impact) and high(effort):
-        tier, basis = Tier.P3, "rule"
-    elif low(impact) and low(urgency):
-        tier, basis = Tier.P4, "rule"
-    elif score >= 3.0 and effort < 4.5:
-        tier, basis = Tier.P2, "provisional_score_band"
-    elif score >= 3.0:
-        tier, basis = Tier.P3, "provisional_score_band"
-    elif score >= 1.5:
-        tier, basis = Tier.P4, "provisional_score_band"
+    elif rank_available:
+        # A supplied portfolio ranking overrides the single-request P1 proxy.
+        if rank_is_top:
+            tier, basis = Tier.P1, "rule"
+        else:
+            tier, basis = _tier_without_p1(
+                impact, urgency, effort, score, high=high, low=low
+            )
+    elif p1_matches:
+        if p1_status == "confirmed":
+            tier, basis = Tier.P1, "rule"
+        else:
+            tier, basis = Tier.P1, "single_request_proxy"
+            portfolio_rank_required = True
     else:
-        tier, basis = Tier.DROP, "provisional_score_band"
+        tier, basis = _tier_without_p1(
+            impact, urgency, effort, score, high=high, low=low
+        )
 
     rationale = (
         f"impact {impact:g} (high={high(impact)}), "
@@ -77,16 +151,33 @@ def decide_tier(
         f"effort {effort:g} (low={low(effort)}, high={high(effort)}), "
         f"score {score:g}; tier {tier.value} via {basis}."
     )
-    if basis == "single_request_proxy":
+    if rank_available:
+        rationale += (
+            f" Portfolio rank {applied_portfolio_rank} of "
+            f"{applied_portfolio_size} ({portfolio_percentile:g}th percentile)."
+        )
+        if tier == Tier.P1:
+            rationale += " P1 applied via the supplied portfolio rank."
+    elif basis == "single_request_proxy":
         rationale += (
             " P1 normally requires portfolio ranking; this is a single-request "
             "proxy and the analyst must confirm the tier."
         )
+    elif tier == Tier.P1:
+        rationale += " P1 applied via the confirmed score rule."
     elif basis == "provisional_score_band":
         rationale += (
             " A mid-range rating combination has no confirmed rule yet; this "
             "mapping is provisional and requires analyst confirmation."
         )
+    elif basis == "rule" and not (
+        (low(impact) and high(effort))
+        or (high(impact) and low(effort))
+        or (high(impact) and high(effort))
+        or (low(impact) and low(urgency))
+        or tier == Tier.P1
+    ):
+        rationale += " Mid-range mapping confirmed in the scoring rubric."
 
     return Triage(
         tier=tier,
@@ -95,7 +186,41 @@ def decide_tier(
         basis=basis,
         analyst_confirmation_required=True,
         portfolio_rank_required=portfolio_rank_required,
+        portfolio_rank=applied_portfolio_rank,
+        portfolio_size=applied_portfolio_size,
+        portfolio_percentile=portfolio_percentile,
         rationale=rationale,
+    )
+
+
+def _tier_without_p1(
+    impact: float,
+    urgency: float,
+    effort: float,
+    score: float,
+    *,
+    high,
+    low,
+) -> tuple[Tier, str]:
+    """Apply the non-P1 process-map rows, then the mid-range policy."""
+    if high(impact) and low(effort):
+        return Tier.P2, "rule"
+    if high(impact) and high(effort):
+        return Tier.P3, "rule"
+    if low(impact) and low(urgency):
+        return Tier.P4, "rule"
+
+    policy = midrange_policy()
+    rules = policy.get("rules") or list(DEFAULT_MIDRANGE_RULES)
+    status = policy.get("status", "provisional")
+    for rule in rules:
+        if _matches_rule(
+            rule, score=score, impact=impact, urgency=urgency, effort=effort
+        ):
+            basis = "rule" if status == "confirmed" else "provisional_score_band"
+            return Tier(str(rule["tier"])), basis
+    return Tier.DROP, (
+        "rule" if status == "confirmed" else "provisional_score_band"
     )
 
 

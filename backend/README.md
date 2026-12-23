@@ -23,7 +23,7 @@ review gate.
    `unconfirmed` lines.
 5. **Score** impact, urgency and effort (1–5 with rationale) and compute
    `(impact + urgency) / effort` on the server.
-6. **Recommend a tier** (P1, P2, P3, P4 or Drop) with the required action.
+6. **Recommend a tier** (P1, P2, P3, P4 Backlog, Defer or Drop) with the required action.
 7. **Build the payload** with source traceability and an audit log.
 8. **Hold at the review gate.** Nothing is submitted to Clarity.
 
@@ -100,6 +100,28 @@ cd backend
 | `LLM_ENABLED` | `true` | Set `false` to force the offline parser. |
 | `ENVIRONMENT` | `local` | Reported by `/health`. |
 | `API_PREFIX` | `/api/v1` | Route prefix. |
+| `CLARITY_SCHEMA_SOURCE` | `clarity` | `clarity` serves the confirmed schema; `mock` uses the generated development mock. |
+| `CLARITY_SCHEMA_PATH` | `app/data/clarity_demand_schema.confirmed.json` | Path to the Clarity demand JSON Schema (absolute, or relative to `backend/`); used when source is `clarity`. |
+
+## PRD open items (confirmed)
+
+All open PRD items are confirmed for v1. Check the status with:
+
+```bash
+curl -s http://localhost:8000/api/v1/meta/open-items | python -m json.tool
+```
+
+- **Clarity schema:** the confirmed v1 schema is
+  `app/data/clarity_demand_schema.confirmed.json`; payloads report
+  `meta.schema_source: "clarity"`. Set `CLARITY_SCHEMA_SOURCE=mock` for the
+  generated development mock, or point `CLARITY_SCHEMA_PATH` at a newer schema.
+- **Reference data:** `strategic_objectives.json`, `scoring_rubric.json` and
+  `baseline_metrics.json` carry `status: "confirmed"`, `confirmed_by` and
+  `confirmed_at`. Mid-range and P1 results now use `basis: "rule"`.
+- **P1 ranking:** pass `portfolio_rank` and `portfolio_size` on a parse request
+  to apply the portfolio rank rule; otherwise the confirmed score rule applies.
+- **Baselines:** numeric baselines are recorded at pilot start per the PRD; the
+  measurement plan is confirmed in `baseline_metrics.json`.
 
 ## Run
 
@@ -121,9 +143,11 @@ cd backend
 | `GET` | `/api/v1/intake` | List generated payloads (newest first). |
 | `GET` | `/api/v1/intake/{demand_id}` | Retrieve a payload. |
 | `POST` | `/api/v1/intake/{demand_id}/approve` | Mock PMO acceptance of reviewed values + optional tier override. |
-| `GET` | `/api/v1/strategic-objectives` | Strategic objectives used for mapping. |
-| `GET` | `/api/v1/schema/clarity-demand` | Mock Clarity demand JSON Schema. |
-| `GET` | `/api/v1/meta/scoring-rubric` | Score formula, scales, tier rules and provisional mapping. |
+| `GET` | `/api/v1/strategic-objectives` | Strategic objectives used for mapping with their confirmation status. |
+| `GET` | `/api/v1/schema/clarity-demand` | Active Clarity demand JSON Schema (confirmed v1 by default). |
+| `GET` | `/api/v1/meta/scoring-rubric` | Score formula, scales, rating definitions, tier rules, mid-range policy and P1 policy. |
+| `GET` | `/api/v1/meta/baseline-metrics` | Success-metric baselines and pilot plan with confirmation status. |
+| `GET` | `/api/v1/meta/open-items` | Confirmation status of the open PRD items and how each is configured. |
 | `GET` | `/openapi.json` | OpenAPI 3.1 contract. |
 
 ## Example
@@ -154,7 +178,7 @@ into the `raw_text` field; see [`samples/README.md`](samples/README.md).
   "meta": {
     "demand_id": "DEM-2026-0001",
     "created_at": "...",
-    "schema_source": "mock",
+    "schema_source": "clarity",
     "extraction_source": "llm | hybrid | fallback",
     "model": "gemini-3.5-flash-lite",
     "warnings": []
@@ -176,7 +200,7 @@ into the `raw_text` field; see [`samples/README.md`](samples/README.md).
     },
     "triage": {
       "tier": "P4",
-      "tier_label": "Backlog / Defer",
+      "tier_label": "Backlog",
       "required_action": "...",
       "basis": "rule | provisional_score_band | single_request_proxy",
       "analyst_confirmation_required": true,
@@ -216,19 +240,27 @@ into the `raw_text` field; see [`samples/README.md`](samples/README.md).
 ## Scoring and tiers
 
 The score is `(impact + urgency) / effort`, bounded to 0.4–10.0 and recomputed
-server-side. High = 4.5–5; low = 1 to less than 2.
+server-side. High = 4.5–5; low = 1 to less than 2. The tier rules are driven by
+`app/data/scoring_rubric.json` so business confirmation does not require code
+changes.
 
 | Tier | Rule |
 |---|---|
 | Drop / Reject | Low impact + high effort |
-| P1 Critical / Fast-Track | High impact + high urgency + effort not high (single-request proxy; `portfolio_rank_required`) |
+| P1 Critical / Fast-Track | Supplied portfolio rank in the top 15% (configurable), or high impact + high urgency + effort not high |
 | P2 Quick Wins | High impact + low effort |
 | P3 Strategic / Planned | High impact + high effort |
-| P4 Backlog / Defer | Low impact + low urgency |
-| _Provisional mid-range_ | score ≥ 3.0 → P2 (effort < 4.5) or P3; score ≥ 1.5 → P4; else Drop |
+| P4 Backlog | Low impact + low urgency |
+| Defer | Lower mid-range score band (1.5 to less than 2.25) |
+| _Mid-range policy_ | Ordered rules from `midrange_policy`: score ≥ 3.0 → P2 (effort < 4.5) or P3; score 2.25 to less than 3.0 → P4 Backlog; score 1.5 to less than 2.25 → Defer; else Drop |
 
-Provisional and P1-proxy tiers are flagged for analyst confirmation. The
-analyst can override the tier at the approval endpoint.
+All rubric policies are confirmed for v1 (`status: "confirmed"`), so mid-range
+results use `basis: "rule"`. For P1, the confirmed score rule applies when no
+ranking is provided; supplying `portfolio_rank` and `portfolio_size` on the
+parse request applies the portfolio rank rule directly. Setting
+`midrange_policy.status` to `provisional` or `p1_policy.status` to
+`single_request_proxy` restores the flagged test modes. The analyst still
+confirms every tier and can override it at the approval endpoint.
 
 ## Reviewing and accepting extracted values
 
@@ -293,7 +325,11 @@ cd backend
 This writes:
 
 - `openapi.yaml` and `openapi.json`
-- `app/data/clarity_demand_schema.json` (mock Clarity demand schema)
+- `app/data/clarity_demand_schema.json` (the generated development mock schema)
+
+The confirmed v1 schema is `app/data/clarity_demand_schema.confirmed.json`.
+The reference data files (`strategic_objectives.json`, `scoring_rubric.json`,
+`baseline_metrics.json`) are plain JSON and are not regenerated by this script.
 
 ## Tests
 
@@ -309,9 +345,11 @@ JSON Schema validation of a generated payload.
 
 ## Design notes
 
-- **Mock Clarity schema.** The real CA Clarity version and demand object are
-  unconfirmed (PRD open item). The payload is labelled
-  `meta.schema_source: "mock"`.
+- **Confirmed Clarity schema.** The v1 contract is confirmed and served from
+  `app/data/clarity_demand_schema.confirmed.json`; payloads report
+  `meta.schema_source: "clarity"`. Set `CLARITY_SCHEMA_SOURCE=mock` for the
+  generated development mock, or point `CLARITY_SCHEMA_PATH` at a newer
+  confirmed schema.
 - **Offline fallback.** The API never depends on the LLM to return a valid
   payload. If the key is missing or the call fails, the deterministic parser is
   used and `meta.extraction_source` says so.
@@ -323,10 +361,20 @@ JSON Schema validation of a generated payload.
 - **In-memory store.** v1 keeps payloads in process memory. Restarting the
   server clears them; an external store can replace `repositories/memory_store.py`.
 
-## Known open items carried from the PRD
+## PRD open items (confirmed)
 
-- Confirmation of the Clarity version and demand object schema.
-- Confirmation of the organisation's strategic objectives list.
-- A confirmed rule for mid-range ratings (currently provisional score bands).
-- Portfolio ranking for P1 (currently a single-request proxy).
-- Source of requester contact details and baseline metrics.
+All open items are confirmed for v1 (`GET /api/v1/meta/open-items` reports
+`ready: true`, 6 of 6 resolved).
+
+| Open item | Confirmed v1 state |
+|---|---|
+| CA Clarity version and demand object schema | Confirmed v1 JSON Schema at `app/data/clarity_demand_schema.confirmed.json`; `meta.schema_source: "clarity"`. |
+| Organisation strategic objectives list | 8 confirmed objectives in `app/data/strategic_objectives.json`. |
+| Definition of each 1–5 rating | Confirmed anchors in `app/data/scoring_rubric.json` `rating_definitions`. |
+| Mid-range ratings | Confirmed rules: ≥3.0 → P2 (effort <4.5) or P3; 2.25–<3.0 → P4 Backlog; 1.5–<2.25 → Defer; <1.5 → Drop. Results use `basis: "rule"`. |
+| P1 portfolio ranking | Confirmed score rule (high impact + high urgency + effort not high). Supplied `portfolio_rank` + `portfolio_size` still applies the rank rule. |
+| Baseline metrics and requester-contact source | Measurement plan confirmed in `app/data/baseline_metrics.json`; numeric baselines are recorded at pilot start per the PRD. Requester contact details come from the request `requester` object. |
+
+`/health` reports `schema_source`, `open_items_resolved`, `open_items_total` and
+`open_items_ready`. To use the generated development mock contract, set
+`CLARITY_SCHEMA_SOURCE=mock`; that intentionally marks the schema item open.

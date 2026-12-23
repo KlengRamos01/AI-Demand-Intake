@@ -72,7 +72,8 @@ frontend/
 - `DemandIntakeHost` appends a `<script type="module">` once and mounts a fresh
   `<ai-demand-intake api-base="...">` element.
 - The hosted result view includes the editable Extracted values card, the
-  consolidated Clarifications block and the collapsible P1–Drop tier guide; all
+  consolidated Clarifications block and the collapsible tier guide covering
+  P1–Drop with P4 Backlog split from Defer; all
   live in the synced component in `../web-component`.
 - The PMO analyst can correct extracted fields and use **Accept values & tier**
   to send the reviewed values, chosen tier and note together.

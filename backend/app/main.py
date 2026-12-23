@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api.routes import router
 from .config import settings
+from .services.confirmation import open_items_status
 
 
 def create_app() -> FastAPI:
@@ -44,12 +45,16 @@ def create_app() -> FastAPI:
 
     @application.get("/health", tags=["ops"], summary="Liveness and configuration probe")
     def health() -> dict:
+        open_items = open_items_status()
         return {
             "status": "ok",
             "version": settings.app_version,
             "environment": settings.environment,
             "pipeline_version": settings.pipeline_version,
-            "schema_source": "mock",
+            "schema_source": settings.clarity_schema_source,
+            "open_items_resolved": open_items["resolved_count"],
+            "open_items_total": open_items["total_count"],
+            "open_items_ready": open_items["ready"],
             "llm_enabled": settings.llm_enabled,
             "llm_configured": settings.llm_configured,
             "llm_provider": "gemini",

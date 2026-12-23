@@ -1,6 +1,10 @@
 {
   "version": "1.0.0",
-  "source": "Mock list pending confirmation of the organisation's current strategic objectives (PRD open item).",
+  "status": "confirmed",
+  "source": "Confirmed strategic objectives list for v1.",
+  "confirmed_by": "Business owner",
+  "confirmed_at": "2026-12-23",
+  "confirmation_notes": "Confirmed as the v1 strategic objectives list.",
   "objectives": [
     {
       "id": "SO-01",

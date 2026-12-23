@@ -21,12 +21,13 @@ class RequestType(StrEnum):
 
 
 class Tier(StrEnum):
-    """Triage tiers from the process map."""
+    """Triage tiers from the process map, with Backlog and Defer split."""
 
     P1 = "P1"
     P2 = "P2"
     P3 = "P3"
     P4 = "P4"
+    DEFER = "DEFER"
     DROP = "DROP"
 
 
@@ -34,7 +35,8 @@ TIER_LABELS: dict[Tier, str] = {
     Tier.P1: "Critical / Fast-Track",
     Tier.P2: "Quick Wins",
     Tier.P3: "Strategic / Planned",
-    Tier.P4: "Backlog / Defer",
+    Tier.P4: "Backlog",
+    Tier.DEFER: "Defer",
     Tier.DROP: "Drop / Reject",
 }
 
@@ -43,6 +45,7 @@ TIER_ACTIONS: dict[Tier, str] = {
     Tier.P2: "Schedule into the very next sprint or work cycle.",
     Tier.P3: "Add to the formal roadmap; break into smaller phases.",
     Tier.P4: "Place in the backlog; review quarterly.",
+    Tier.DEFER: "Defer; revisit when capacity or priorities change.",
     Tier.DROP: "Decline the request and document the rationale.",
 }
 

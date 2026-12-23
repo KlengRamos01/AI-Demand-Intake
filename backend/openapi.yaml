@@ -3,9 +3,9 @@ info:
   title: AI Demand Intake Plug-in for CA Clarity
   description: Reference implementation of the AI Demand Intake plug-in. It turns
     a natural-language request into a validated, scored, Clarity-ready demand payload
-    with source traceability, an audit log and a PMO review gate. The CA Clarity demand
-    schema is a documented mock pending confirmation of the target Clarity version
-    and demand object.
+    with source traceability, an audit log and a PMO review gate. The active CA Clarity
+    demand schema defaults to the confirmed v1 contract and can be switched to the
+    generated mock for development.
   contact:
     name: Business Process Excellence
   version: 1.0.0
@@ -15,9 +15,9 @@ paths:
       tags:
       - reference data
       summary: List the organisation's strategic objectives
-      description: Returns the strategic objectives used to map each request. The
-        list is a mock pending confirmation of the organisation's current objectives
-        (PRD open item).
+      description: Returns the strategic objectives used to map each request, with
+        the confirmation status from app/data/strategic_objectives.json. The default
+        list is a placeholder until the business sets status to 'confirmed'.
       operationId: get_strategic_objectives_api_v1_strategic_objectives_get
       responses:
         '200':
@@ -33,10 +33,10 @@ paths:
     get:
       tags:
       - contract
-      summary: Return the mock CA Clarity demand JSON Schema
-      description: The schema is generated from the canonical Pydantic model so the
-        contract cannot drift. It is labelled as a mock until the Clarity version
-        and demand object are confirmed.
+      summary: Return the active CA Clarity demand JSON Schema
+      description: By default this is the confirmed v1 Clarity demand schema. Set
+        CLARITY_SCHEMA_SOURCE=mock for the generated development mock, or point CLARITY_SCHEMA_PATH
+        at a newer confirmed schema.
       operationId: get_clarity_demand_schema_api_v1_schema_clarity_demand_get
       responses:
         '200':
@@ -53,8 +53,8 @@ paths:
       tags:
       - contract
       summary: Return the priority-scoring rubric and tier rules
-      description: Documents the score formula, the 1-5 rating scales, the high/low
-        bands, the tier rules and the provisional mid-range mapping.
+      description: Documents the score formula, the 1-5 rating definitions, the high/low
+        bands, the tier rules, the mid-range tier policy and the P1 policy.
       operationId: get_scoring_rubric_api_v1_meta_scoring_rubric_get
       responses:
         '200':
@@ -65,6 +65,42 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Get Scoring Rubric Api V1 Meta Scoring Rubric Get
+  /api/v1/meta/baseline-metrics:
+    get:
+      tags:
+      - reference data
+      summary: Return the success-metric baselines and pilot plan
+      description: Returns the PRD success metrics, their baseline status and the
+        planned pilot sample sizes. Baselines are placeholders until measured at pilot
+        start.
+      operationId: get_baseline_metrics_api_v1_meta_baseline_metrics_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Baseline Metrics Api V1 Meta Baseline Metrics
+                  Get
+  /api/v1/meta/open-items:
+    get:
+      tags:
+      - reference data
+      summary: Report confirmation status of the open PRD items
+      description: Shows whether each open PRD item is still a placeholder/mock or
+        has been marked confirmed in configuration or reference data.
+      operationId: get_open_items_api_v1_meta_open_items_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Open Items Api V1 Meta Open Items Get
   /api/v1/intake/parse:
     post:
       tags:
@@ -360,13 +396,13 @@ components:
       description: 'The demand record the plug-in prepares for CA Clarity.
 
 
-        The field set is a documented mock (``schema_source: "mock"``) because the
+        The field set is the confirmed v1 contract. Newer target Clarity versions
 
-        target Clarity version and demand object are not yet confirmed. The
+        can be supplied via ``CLARITY_SCHEMA_PATH``. The assessment fields
 
-        assessment fields (ratings, triage, completeness, traceability, audit log)
+        (ratings, triage, completeness, traceability, audit log) are carried
 
-        are carried alongside because the PRD requires them in the payload.'
+        alongside because the PRD requires them in the payload.'
     Completeness:
       properties:
         is_complete:
@@ -650,6 +686,21 @@ components:
           title: Currency
           description: ISO 4217 currency code.
           default: USD
+        portfolio_rank:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Portfolio Rank
+          description: Optional 1-based rank of this demand in the portfolio ranking.
+            Supply together with portfolio_size to apply the P1 rank rule.
+        portfolio_size:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Portfolio Size
+          description: Optional total number of scored demands in the portfolio ranking.
       additionalProperties: false
       type: object
       required:
@@ -725,7 +776,7 @@ components:
           - mock
           - clarity
           title: Schema Source
-          default: mock
+          default: clarity
         extraction_source:
           $ref: '#/components/schemas/ExtractionSource'
         model:
@@ -939,9 +990,10 @@ components:
       - P2
       - P3
       - P4
+      - DEFER
       - DROP
       title: Tier
-      description: Triage tiers from the process map.
+      description: Triage tiers from the process map, with Backlog and Defer split.
     TraceabilityEntry:
       properties:
         field:
@@ -1007,6 +1059,25 @@ components:
           type: boolean
           title: Portfolio Rank Required
           default: false
+        portfolio_rank:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Portfolio Rank
+        portfolio_size:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Portfolio Size
+        portfolio_percentile:
+          anyOf:
+          - type: number
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Portfolio Percentile
         rationale:
           anyOf:
           - type: string

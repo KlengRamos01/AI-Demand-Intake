@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .clarity import ResourceLine, ReviewState
 from .common import ExtractionSource, RequestType, Requester, ReviewStatus, Tier
@@ -60,6 +60,33 @@ class IntakeRequest(BaseModel):
     currency: str = Field(
         default="USD", min_length=3, max_length=3, description="ISO 4217 currency code."
     )
+    portfolio_rank: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Optional 1-based rank of this demand in the portfolio ranking. "
+            "Supply together with portfolio_size to apply the P1 rank rule."
+        ),
+    )
+    portfolio_size: int | None = Field(
+        default=None,
+        ge=1,
+        description="Optional total number of scored demands in the portfolio ranking.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_portfolio_rank(self) -> "IntakeRequest":
+        if (self.portfolio_rank is None) != (self.portfolio_size is None):
+            raise ValueError(
+                "portfolio_rank and portfolio_size must be supplied together"
+            )
+        if (
+            self.portfolio_rank is not None
+            and self.portfolio_size is not None
+            and self.portfolio_rank > self.portfolio_size
+        ):
+            raise ValueError("portfolio_rank cannot exceed portfolio_size")
+        return self
 
 
 class FinancialEdit(BaseModel):

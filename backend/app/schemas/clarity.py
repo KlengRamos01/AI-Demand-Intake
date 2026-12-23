@@ -104,6 +104,9 @@ class Triage(BaseModel):
     basis: Literal["rule", "provisional_score_band", "single_request_proxy"]
     analyst_confirmation_required: bool = True
     portfolio_rank_required: bool = False
+    portfolio_rank: int | None = Field(default=None, ge=1)
+    portfolio_size: int | None = Field(default=None, ge=1)
+    portfolio_percentile: float | None = Field(default=None, ge=0, le=100)
     rationale: str | None = None
 
 
@@ -121,10 +124,10 @@ class StrategicObjectiveMatch(BaseModel):
 class ClarityDemand(BaseModel):
     """The demand record the plug-in prepares for CA Clarity.
 
-    The field set is a documented mock (``schema_source: "mock"``) because the
-    target Clarity version and demand object are not yet confirmed. The
-    assessment fields (ratings, triage, completeness, traceability, audit log)
-    are carried alongside because the PRD requires them in the payload.
+    The field set is the confirmed v1 contract. Newer target Clarity versions
+    can be supplied via ``CLARITY_SCHEMA_PATH``. The assessment fields
+    (ratings, triage, completeness, traceability, audit log) are carried
+    alongside because the PRD requires them in the payload.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -157,7 +160,7 @@ class PayloadMeta(BaseModel):
     demand_id: str
     created_at: datetime
     schema_version: str = "1.0.0"
-    schema_source: Literal["mock", "clarity"] = "mock"
+    schema_source: Literal["mock", "clarity"] = "clarity"
     extraction_source: ExtractionSource
     model: str | None = None
     pipeline_version: str = "1.0.0"

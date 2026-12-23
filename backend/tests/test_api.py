@@ -55,7 +55,7 @@ def test_parse_get_list_and_approve() -> None:
         2,
     )
     assert demand["priority_score"] == expected_score
-    assert demand["triage"]["tier"] in {"P1", "P2", "P3", "P4", "DROP"}
+    assert demand["triage"]["tier"] in {"P1", "P2", "P3", "P4", "DEFER", "DROP"}
 
     demand_id = body["meta"]["demand_id"]
     fetched = client.get(f"/api/v1/intake/{demand_id}")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from functools import lru_cache
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -18,24 +17,15 @@ from ..schemas.intake import (
     IntakeRequest,
     IntakeSummary,
 )
+from ..services.confirmation import open_items_status
 from ..services.pipeline import process_intake
+from ..services.reference_data import (
+    baseline_metrics,
+    scoring_rubric,
+    strategic_objectives_document,
+)
 
 router = APIRouter()
-
-
-@lru_cache(maxsize=8)
-def _load_data(filename: str) -> dict[str, Any]:
-    path = settings.data_dir / filename
-    if not path.exists():
-        raise HTTPException(
-            status_code=500, detail=f"Reference data file '{filename}' is missing."
-        )
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:  # pragma: no cover - defensive
-        raise HTTPException(
-            status_code=500, detail=f"Reference data file '{filename}' is invalid JSON."
-        ) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -48,27 +38,34 @@ def _load_data(filename: str) -> dict[str, Any]:
     tags=["reference data"],
     summary="List the organisation's strategic objectives",
     description=(
-        "Returns the strategic objectives used to map each request. The list is a "
-        "mock pending confirmation of the organisation's current objectives (PRD "
-        "open item)."
+        "Returns the strategic objectives used to map each request, with the "
+        "confirmation status from app/data/strategic_objectives.json. The "
+        "default list is a placeholder until the business sets status to "
+        "'confirmed'."
     ),
 )
 def get_strategic_objectives() -> dict[str, Any]:
-    return _load_data("strategic_objectives.json")
+    return strategic_objectives_document()
 
 
 @router.get(
     "/schema/clarity-demand",
     tags=["contract"],
-    summary="Return the mock CA Clarity demand JSON Schema",
+    summary="Return the active CA Clarity demand JSON Schema",
     description=(
-        "The schema is generated from the canonical Pydantic model so the "
-        "contract cannot drift. It is labelled as a mock until the Clarity "
-        "version and demand object are confirmed."
+        "By default this is the confirmed v1 Clarity demand schema. Set "
+        "CLARITY_SCHEMA_SOURCE=mock for the generated development mock, or "
+        "point CLARITY_SCHEMA_PATH at a newer confirmed schema."
     ),
 )
 def get_clarity_demand_schema() -> dict[str, Any]:
-    return clarity_demand_json_schema()
+    try:
+        return clarity_demand_json_schema()
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Clarity schema configuration is invalid: {exc}",
+        ) from exc
 
 
 @router.get(
@@ -76,12 +73,39 @@ def get_clarity_demand_schema() -> dict[str, Any]:
     tags=["contract"],
     summary="Return the priority-scoring rubric and tier rules",
     description=(
-        "Documents the score formula, the 1-5 rating scales, the high/low bands, "
-        "the tier rules and the provisional mid-range mapping."
+        "Documents the score formula, the 1-5 rating definitions, the high/low "
+        "bands, the tier rules, the mid-range tier policy and the P1 policy."
     ),
 )
 def get_scoring_rubric() -> dict[str, Any]:
-    return _load_data("scoring_rubric.json")
+    return scoring_rubric()
+
+
+@router.get(
+    "/meta/baseline-metrics",
+    tags=["reference data"],
+    summary="Return the success-metric baselines and pilot plan",
+    description=(
+        "Returns the PRD success metrics, their baseline status and the planned "
+        "pilot sample sizes. Baselines are placeholders until measured at pilot "
+        "start."
+    ),
+)
+def get_baseline_metrics() -> dict[str, Any]:
+    return baseline_metrics()
+
+
+@router.get(
+    "/meta/open-items",
+    tags=["reference data"],
+    summary="Report confirmation status of the open PRD items",
+    description=(
+        "Shows whether each open PRD item is still a placeholder/mock or has "
+        "been marked confirmed in configuration or reference data."
+    ),
+)
+def get_open_items() -> dict[str, Any]:
+    return open_items_status()
 
 
 # ---------------------------------------------------------------------------

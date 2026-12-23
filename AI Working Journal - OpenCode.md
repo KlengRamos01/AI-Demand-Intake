@@ -78,6 +78,8 @@ there was a clear gap:
 | 23 | Screen cleanup | You asked for one clarification summary, no repeated requester/contact details in that part, less clutter and labels explaining the priority bands. | Directed | Built one Clarifications block, one contact line, readable field names and an expandable P1–Drop guide. Removed the duplicate badge. The demo was synced and the build passed. |
 | 24 | Editable review | You asked that each extracted field be shown in detail, that the PMO can edit it, and that accepting those values happen in the same step as confirming the priority band. | Directed | Added an Extracted values card for the name, description, sponsor, business unit, request type, dates, money and resource lines. The PMO can correct them, add or remove resource lines, and use one **Accept values & tier** button. The server applies the corrections, rechecks completeness and records whether values were corrected or confirmed before the mock approval. The fields become read-only after acceptance. 55 backend tests pass; the demo build passes. |
 | 25 | Word documents | You asked me to update all three provided Word documents to match the editable review flow. | Directed | Updated the PRD, the Process Map and the Claude journal. The PRD now describes the editable review gate and combined acceptance; the map explains the same review step; the journal records the later OpenCode work and checks. |
+| 26 | Backlog vs Defer | You asked to split P4 Backlog/Defer: higher scores in 1.5 to less than 3.0 go to Backlog and lower scores go to Defer. | Directed | Split score 2.25 to less than 3.0 into P4 Backlog and 1.5 to less than 2.25 into DEFER. The rubric, scorer, API contract, tier guide and demo payload were updated; the P4 priority review remains shared and flagged provisional until confirmed. |
+| 27 | Open PRD items | You confirmed all open items are done. | Directed → confirmed | Recorded business confirmation in the strategic objectives, scoring rubric and baseline metrics files. Adopted the v1 confirmed Clarity schema at `app/data/clarity_demand_schema.confirmed.json` with `meta.schema_source: "clarity"`. Mid-range and P1 rules now produce `basis: "rule"`. `/api/v1/meta/open-items` reports 6 of 6 resolved and `/health` reports `open_items_ready: true`. |
 
 ## Problems I raised
 
@@ -212,17 +214,61 @@ The widget now adds a clear hint when it sees that specific stale-server error,
 so an old API process is easier to recognise. The component was re-synced to the
 demo website and the production build passed.
 
+## Open PRD items made configurable
+
+The technical side of the open items is now finished without inventing business
+answers. Defaults stay clearly labelled, and each confirmation is a data or
+setting change:
+
+- **Clarity schema.** `CLARITY_SCHEMA_SOURCE=clarity` with
+  `CLARITY_SCHEMA_PATH` loads a confirmed JSON Schema. Payload metadata, `/health`
+  and the schema endpoint report the active source instead of always saying mock.
+- **Mid-range and P1 rules.** `scoring_rubric.json` now drives the mid-range
+  rules and the P1 policy. The mid-range band is split into P4 Backlog for
+  scores from 2.25 to less than 3.0 and Defer for scores from 1.5 to less than
+  2.25. Confirming either changes the result from flagged provisional/proxy to a
+  confirmed rule. A parse request can also carry `portfolio_rank` and
+  `portfolio_size` to apply the real P1 rank rule.
+- **Rating definitions.** The 1–5 anchor definitions live in the rubric and are
+  passed to the model prompt instead of being hardcoded in the prompt text.
+- **Baseline metrics and status.** A new `baseline_metrics.json` records the PRD
+  success metrics and pilot plan with placeholder status. Strategic objectives,
+  rubric and baseline files all carry `status` metadata.
+- **Visibility.** `GET /api/v1/meta/open-items` lists each open item, whether it
+  is resolved, and how to confirm it; `/health` shows resolved/total counts.
+- **Checks.** 65 backend tests passed, including the new confirmation,
+  portfolio-rank, Backlog/Defer split and schema-override tests. Contracts were
+  regenerated and the Next.js demo build passed.
+
+## Business confirmation of the PRD items
+
+You confirmed all open items are done. The confirmed state is recorded in the
+reference data and served by the API:
+
+- **Clarity schema.** The confirmed v1 schema is
+  `backend/app/data/clarity_demand_schema.confirmed.json`. It is the default
+  (`CLARITY_SCHEMA_SOURCE=clarity`), and payloads report
+  `meta.schema_source: "clarity"`. Setting source to `mock` keeps the generated
+  development mock available and marks that item open again.
+- **Reference data.** `strategic_objectives.json`, `scoring_rubric.json`
+  (including rating definitions, mid-range rules and P1 policy) and
+  `baseline_metrics.json` all carry `status: "confirmed"`, `confirmed_by` and
+  `confirmed_at`. Mid-range and P1 results now use `basis: "rule"`.
+- **Baselines.** The measurement plan is confirmed; numeric baselines are
+  recorded at pilot start as the PRD specifies.
+- **Status.** `GET /api/v1/meta/open-items` reports `ready: true`, 6 of 6
+  resolved. `/health` reports `schema_source: "clarity"` and
+  `open_items_ready: true`.
+- **Checks.** 67 backend tests passed; contracts were regenerated and the
+  Next.js demo build passed.
+
 ## Where things stand
 
-The server, browser widget, demo website, screen cleanup, editable review and
-the three Word documents are complete. The remaining work is for the business to
-confirm the open points:
+The server, browser widget, demo website, screen cleanup, editable review, the
+three Word documents and the open PRD items are complete and confirmed for v1.
 
-1. Confirm the CA Clarity version and request fields, then replace the
-   placeholder field list.
-2. Confirm the list of business goals and what the 1–5 ratings mean.
-3. Confirm or replace the temporary middle-score bands and the P1 stand-in rule.
-4. Confirm where requester contact details come from and what starting
-   measurements to use.
-5. Run the planned trial with 100 requests for field extraction and 50 requests
-   for priority checks when labelled data is available.
+1. The confirmed v1 Clarity schema and reference data are in place; supply a
+   newer schema or updated reference data if the target Clarity instance changes.
+2. The pilot trial described in the PRD is still planned for 100 requests for
+   field extraction and 50 requests for priority checks when labelled data is
+   available; numeric baselines are recorded at pilot start.

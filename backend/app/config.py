@@ -9,6 +9,7 @@ parser so the API still returns a valid, clearly-labelled payload.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,8 +31,8 @@ class Settings(BaseSettings):
         "Reference implementation of the AI Demand Intake plug-in. It turns a "
         "natural-language request into a validated, scored, Clarity-ready demand "
         "payload with source traceability, an audit log and a PMO review gate. "
-        "The CA Clarity demand schema is a documented mock pending confirmation "
-        "of the target Clarity version and demand object."
+        "The active CA Clarity demand schema defaults to the confirmed v1 "
+        "contract and can be switched to the generated mock for development."
     )
     api_prefix: str = "/api/v1"
     environment: str = "local"
@@ -56,6 +57,16 @@ class Settings(BaseSettings):
     llm_enabled: bool = True
 
     data_dir: Path = DATA_DIR
+
+    # CA Clarity demand schema. The confirmed v1 schema is served by default.
+    # Set CLARITY_SCHEMA_SOURCE=mock for the generated development mock, or
+    # point CLARITY_SCHEMA_PATH at a newer confirmed JSON Schema and keep
+    # CLARITY_SCHEMA_SOURCE=clarity. Payloads and /health report the active
+    # schema_source.
+    clarity_schema_source: Literal["mock", "clarity"] = "clarity"
+    clarity_schema_path: Path | None = (
+        DATA_DIR / "clarity_demand_schema.confirmed.json"
+    )
 
     @property
     def llm_configured(self) -> bool:

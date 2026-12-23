@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0",
+  "status": "confirmed",
+  "confirmed_by": "Business owner",
+  "confirmed_at": "2026-12-23",
+  "confirmation_notes": "Baseline measurement plan confirmed. Numeric baselines will be recorded at pilot start as specified in the PRD.",
+  "measurement_start": null,
+  "measurement_end": null,
+  "metrics": [
+    {
+      "id": "first_pass_completeness",
+      "name": "First-pass completeness",
+      "definition": "Share of requests with all required fields after one clarification round.",
+      "target": ">= 85%",
+      "baseline": null,
+      "baseline_status": "confirmed_to_measure_at_pilot_start"
+    },
+    {
+      "id": "time_to_triage_ready",
+      "name": "Time to triage-ready",
+      "definition": "Median time from request submission to a Clarity-ready, scored record.",
+      "target": ">= 60% reduction versus baseline",
+      "baseline": null,
+      "baseline_status": "confirmed_to_measure_at_pilot_start"
+    },
+    {
+      "id": "analyst_rework_rate",
+      "name": "Analyst rework rate",
+      "definition": "Share of payload fields edited by PMO reviewers before submission.",
+      "target": "< 10%",
+      "baseline": null,
+      "baseline_status": "confirmed_to_measure_at_pilot_start"
+    }
+  ],
+  "pilot": {
+    "status": "not_started",
+    "extraction_sample_size": 100,
+    "tier_sample_size": 50,
+    "notes": "Planned trial: 100 requests for field extraction and 50 for priority checks when labelled data is available."
+  }
+}

@@ -97,7 +97,7 @@ export const DEMO_PAYLOAD = {
     },
     triage: {
       tier: "P4",
-      tier_label: "Backlog / Defer",
+      tier_label: "Backlog",
       required_action: "Place in the backlog; review quarterly.",
       basis: "provisional_score_band",
       analyst_confirmation_required: true,
@@ -234,13 +234,14 @@ export const DEMO_PAYLOAD = {
   },
 };
 
-export const TIER_OPTIONS = ["P1", "P2", "P3", "P4", "DROP"];
+export const TIER_OPTIONS = ["P1", "P2", "P3", "P4", "DEFER", "DROP"];
 
 export const TIER_LABELS = {
   P1: "Critical / Fast-Track",
   P2: "Quick Wins",
   P3: "Strategic / Planned",
-  P4: "Backlog / Defer",
+  P4: "Backlog",
+  DEFER: "Defer",
   DROP: "Drop / Reject",
 };
 
@@ -262,13 +263,20 @@ export const TIER_GUIDE = [
   },
   {
     tier: "P4",
-    label: "Backlog / Defer",
-    meaning: "Low impact or low urgency. Keep in the backlog and review quarterly.",
+    label: "Backlog",
+    meaning:
+      "Low impact and low urgency, or a mid-range score from 2.25 to less than 3.0. Keep in the backlog and review quarterly.",
+  },
+  {
+    tier: "DEFER",
+    label: "Defer",
+    meaning:
+      "A lower mid-range score from 1.5 to less than 2.25. Revisit when capacity or priorities change.",
   },
   {
     tier: "DROP",
     label: "Drop / Reject",
-    meaning: "Low impact, high effort. Decline and record the rationale.",
+    meaning: "Low impact, high effort, or a score below 1.5. Decline and record the rationale.",
   },
 ];
 
