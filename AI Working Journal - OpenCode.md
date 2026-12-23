@@ -1,11 +1,13 @@
 # AI Working Journal: AI Demand Intake PRD and Process Map
 
-Dec 8, 2026 · @OpenCode
+Dec 8, 2026 · @OpenCode · updated Dec 23, 2026
 
 This is the OpenCode working journal. It continues the Claude journal dated
 Dec 7, 2026 and covers the build from start to finish, plus the later screen
-cleanup and editable review. The three Word documents were originally left
-unchanged; on Dec 9, 2026 they were updated to match the editable review flow.
+cleanup, editable review, confirmed v1 business items and review/mapping/
+ranking improvements. The three Word documents were updated on Dec 9, 2026 to
+match the editable review flow and again on Dec 23, 2026 to reflect the
+confirmed v1 items and today's implementation updates.
 
 In plain terms: I built the server, the browser widget and the demo website. The
 server uses a free Gemini AI service to read a request, with fixed backup rules
@@ -27,9 +29,12 @@ there was a clear gap:
 - The plan stays at five features. The PMO follow-up is part of feature 2.
 - The priority score is `(impact + urgency) / effort`, using 1–5 ratings and a
   0.4–10 result. This replaces Claude's original 0–100 scoring method.
-- The five priority bands and their actions come from the process map.
-- Claude left a gap for middle scores (2 to under 4.5). I filled that gap with
-  temporary rules and marked those results for PMO confirmation.
+- The tier policies and actions come from the process map. The tiers were
+  later split into six (P1–P4, Defer, Drop) with a confirmed mid-range policy.
+- Claude left a gap for middle scores (2 to under 4.5). I first filled that gap
+  with temporary rules marked for PMO confirmation; the business confirmed the
+  mid-range and P1 policies on Dec 23, 2026, so results now use
+  `basis: "rule"`.
 
 ## What is in the repository
 
@@ -307,11 +312,38 @@ regenerated, and READMEs, samples docs and the journal were updated.
 files, the Clarity fixture check passed (17 targets), and the Next.js demo
 build passed.
 
+## PRD, Process Map, Word journal and README updated (Dec 23, 2026)
+
+All day's updates were propagated to the business documents and README:
+
+- **PRD.** Status changed to Confirmed v1, updated Dec 23, 2026. Features 2, 4
+  and 5 now describe the hard completeness gate, waiver reason, six-tier split
+  (P4 Backlog, Defer, Drop), confirmed mid-range and P1 policies, override
+  reason code, calibration reporting, portfolio batch ranking and Clarity
+  dry-run mapping validation. The out-of-scope wording clarifies that the v1
+  batch rank only orders a supplied set, and the open-items paragraph records
+  that all previously open business items are confirmed for v1.
+- **Process Map.** Updated Dec 23, 2026. The narrative and tier table now show
+  six tiers and the confirmed thresholds, the review-gate and waiver rules,
+  override reason code, batch ranking and dry-run validation. The embedded
+  flow diagram was regenerated (`P1–P4 · Defer · Drop`, dry-run validation,
+  mock-only submission and review-gate notes). A table records the v1 updates.
+- **Word journal.** Updated Dec 23, 2026. Row 9 is marked accepted/confirmed
+  with the final policy, the closing note records that all open items are
+  confirmed, and a new "Updates Completed (Dec 23, 2026)" section summarises
+  the implementation and verification.
+- **README.** Added the Dec 23 update note, links to the updated Word
+  documents, and the 72-test verification status.
+- **Checks.** All three `.docx` files re-open cleanly and pass zip integrity
+  checks; the regenerated process-map image is embedded; 72 backend tests pass;
+  the Next.js production build passes.
+
 ## Where things stand
 
 The server, browser widget, demo website, screen cleanup, editable review, the
 three Word documents, the open PRD items and improvements 1–5 are complete for
-v1.
+v1. The PRD, Process Map, Word journal and README were updated on Dec 23, 2026
+to match the implementation.
 
 1. The confirmed v1 Clarity schema and reference data are in place; supply a
    newer schema or updated reference data if the target Clarity instance changes.

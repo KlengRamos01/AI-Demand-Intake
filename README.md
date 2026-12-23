@@ -5,6 +5,10 @@ PRD and the Triage Process Map. It converts a natural-language demand request
 into a validated, scored, Clarity-ready JSON payload with source traceability,
 an audit log and a PMO review gate.
 
+_Last updated: Dec 23, 2026 — open PRD items confirmed, six-tier policy
+(finalised Backlog/Defer split), review gate, calibration, Clarity mapping and
+portfolio batch ranking added; Word documents and contracts synced._
+
 ## Deliverables
 
 | Deliverable | Location | Status |
@@ -12,7 +16,10 @@ an audit log and a PMO review gate.
 | Executable backend + OpenAPI contract + README | `backend/` | Complete (Phases 1–2) |
 | Standalone web component | `web-component/` | Complete (Phase 3; editable review added) |
 | Next.js demo shell | `frontend/` | Complete (Phase 4; UI synced) |
-| OpenCode working journal | `AI Working Journal - OpenCode.md` | Complete (Phase 5; editable review logged) |
+| OpenCode working journal | `AI Working Journal - OpenCode.md` | Complete (updated Dec 23, 2026) |
+| PRD Word document | `PRD AI Demand Intake Plug-in for CA Clarity (v1).docx` | Updated Dec 23, 2026 (confirmed v1, six tiers, gate/calibration/mapping updates) |
+| Triage process map Word document | `AI Demand Intake Triage Process Map.docx` | Updated Dec 23, 2026 (diagram, tier table and gate updates) |
+| Working journal Word document | `AI Working Journal AI Demand Intake PRD and Process Map.docx` | Updated Dec 23, 2026 (confirmation and implementation log) |
 | User stories, acceptance criteria and traceability | `docs/user-stories.md` | Complete |
 | Tier truth-table coverage | `docs/tier-truth-table.md` | Complete |
 
@@ -141,4 +148,5 @@ See [`backend/README.md`](backend/README.md#prd-open-items-confirmed) for detail
   P1 rule, updating `triage` and appending `portfolio_ranked` to the audit log.
 - **Tests.** Backend tests cover the gate, waiver, override capture,
   calibration, mapping, portfolio ranking, full tier truth table and all
-  existing flows.
+  existing flows (72 tests passing). The PRD, Process Map and Word working
+  journal were updated on Dec 23, 2026 to reflect these changes.
