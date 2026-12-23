@@ -142,10 +142,14 @@ cd backend
 | `POST` | `/api/v1/intake/parse` | Full pipeline; returns the payload. |
 | `GET` | `/api/v1/intake` | List generated payloads (newest first). |
 | `GET` | `/api/v1/intake/{demand_id}` | Retrieve a payload. |
-| `POST` | `/api/v1/intake/{demand_id}/approve` | Mock PMO acceptance of reviewed values + optional tier override. |
+| `POST` | `/api/v1/intake/{demand_id}/approve` | Mock PMO acceptance of reviewed values + optional tier override; enforces completeness gate and waiver rules. |
+| `POST` | `/api/v1/intake/portfolio-rank` | Batch-rank stored demands and apply the top-fraction P1 rule. |
+| `POST` | `/api/v1/intake/{demand_id}/clarity-validation` | Dry-run validate the payload against the Clarity field mapping; returns mapped record + errors/warnings. |
 | `GET` | `/api/v1/strategic-objectives` | Strategic objectives used for mapping with their confirmation status. |
 | `GET` | `/api/v1/schema/clarity-demand` | Active Clarity demand JSON Schema (confirmed v1 by default). |
 | `GET` | `/api/v1/meta/scoring-rubric` | Score formula, scales, rating definitions, tier rules, mid-range policy and P1 policy. |
+| `GET` | `/api/v1/meta/clarity-mapping` | Clarity field names/IDs, lookup codes, resource mapping and format rules. |
+| `GET` | `/api/v1/meta/calibration-report` | Reviewed-tier count, match rate, override reason counts and tier disagreements. |
 | `GET` | `/api/v1/meta/baseline-metrics` | Success-metric baselines and pilot plan with confirmation status. |
 | `GET` | `/api/v1/meta/open-items` | Confirmation status of the open PRD items and how each is configured. |
 | `GET` | `/openapi.json` | OpenAPI 3.1 contract. |
@@ -224,6 +228,7 @@ into the `raw_text` field; see [`samples/README.md`](samples/README.md).
       ],
       "flagged_to_analyst": true
     },
+    "tier_decision": null,
     "traceability": [],
     "audit_log": []
   },
@@ -232,7 +237,9 @@ into the `raw_text` field; see [`samples/README.md`](samples/README.md).
     "required": true,
     "approved_by": null,
     "approved_at": null,
-    "notes": null
+    "notes": null,
+    "waiver_applied": false,
+    "waiver_reason": null
   }
 }
 ```
@@ -262,6 +269,30 @@ parse request applies the portfolio rank rule directly. Setting
 `single_request_proxy` restores the flagged test modes. The analyst still
 confirms every tier and can override it at the approval endpoint.
 
+The full 9 × 9 × 9 rating truth table is covered by
+`tests/test_scorer.py::test_full_tier_truth_table_partitions_every_combination`
+and summarised in [`../docs/tier-truth-table.md`](../docs/tier-truth-table.md).
+All 729 combinations map to exactly one tier; currently P1 28, P2 195, P3 36,
+P4 117, Defer 179, Drop 174.
+
+### Portfolio batch ranking
+
+`POST /api/v1/intake/portfolio-rank` accepts `{ "demand_ids": [...] }` (omit
+`demand_ids` to rank every stored demand) and an optional `top_fraction`
+override. It orders demands by score and the rubric tie-break order:
+
+1. `priority_score desc`
+2. `effort asc`
+3. `impact desc`
+4. `urgency desc`
+5. `created_at asc`
+6. `demand_id asc`
+
+Ranks within `top_fraction` (default `p1_policy.portfolio_rank_top_fraction`,
+0.15) become `P1`; other ranks are recomputed without the single-request P1
+rule. Stored payloads are updated with `portfolio_rank`, `portfolio_size`,
+`portfolio_percentile` and a `portfolio_ranked` audit entry.
+
 ## Reviewing and accepting extracted values
 
 The approval request carries the PMO analyst's reviewed values in
@@ -270,11 +301,37 @@ values are the extracted demand fields, the financial forecast and the resource
 lines. This lets the UI save corrections and accept the tier in one action.
 
 The store compares the reviewed values with the extracted values, applies the
-corrections, sets the financial and resource `unconfirmed` flags to false and
-rechecks completeness against the corrected demand. It then appends
-`values_corrected` (or `values_confirmed` when nothing changed) before the
-`pmo_approved` entry. Tier changes are recorded separately as `tier_overridden`.
-Acceptance remains a mock state transition; nothing is sent to Clarity.
+corrections (including optional `ratings`, which recompute `priority_score`),
+sets the financial and resource `unconfirmed` flags to false and rechecks
+completeness against the corrected demand.
+
+**Hard gate and waiver:**
+
+- Missing required fields block approval even if a waiver is supplied. The API
+  returns HTTP 409 with `detail.code: "required_fields_missing"`, lists the
+  missing fields and records `approval_blocked` in the audit log; the payload
+  stays `pending_pmo_review`.
+- Remaining ambiguous/unconfirmed follow-up items need a non-empty
+  `waiver_reason` (HTTP 409 `detail.code: "waiver_required"` without it). When
+  supplied, the audit log records `approval_with_waiver` and the review stores
+  `waiver_applied: true` plus `waiver_reason`.
+
+**Tier override calibration:**
+
+- Changing the recommended tier requires `override_reason_code` (one of
+  `missing_context`, `strategic_priority`, `capacity_change`,
+  `risk_compliance`, `data_quality`, `other`); otherwise the API returns HTTP
+  422.
+- Every successful approval stores `clarity_demand.tier_decision` with the
+  recommended tier, confirmed tier, `overridden`, `override_reason_code`,
+  optional note, `ratings_corrected`, `corrected_fields`, recorder and time.
+- `GET /api/v1/meta/calibration-report` aggregates reviewed count, match rate,
+  override reason counts, disagreements and waiver/rating-correction counts.
+
+The audit log appends `values_corrected`/`values_confirmed`, then
+`approval_with_waiver` if applicable, then `tier_overridden` if applicable,
+then `pmo_approved`. Acceptance remains a mock state transition; nothing is
+sent to Clarity.
 
 Example request body:
 
@@ -313,6 +370,22 @@ Example request body:
 }
 ```
 
+## Clarity field mapping and sandbox validation
+
+`app/data/clarity_field_mapping.json` maps internal payload fields to CA
+Clarity field names/IDs, lookup codes (`request_type`, `tier`), resource-line
+fields and format rules (dates, currency, fiscal period).
+
+| Endpoint / artefact | Purpose |
+|---|---|
+| `GET /api/v1/meta/clarity-mapping` | Return the mapping document with field IDs and lookups. |
+| `POST /api/v1/intake/{demand_id}/clarity-validation` | Dry-run validate a stored payload; returns `validation_status`, `ready_for_import`, `mapped_record`, `errors` and `warnings`. |
+| `samples/clarity_sandbox_import.json` | Example Clarity sandbox import fixture covering every mapped target. |
+| `scripts/validate_clarity_mapping.py` | CLI dry run: pass a saved payload JSON file, or `--check-fixture` to check the fixture against the mapping. |
+
+`ready_for_import` is true only when the mapping is valid *and* the payload is
+PMO-approved. The validator never submits to Clarity.
+
 ## Contract artefacts
 
 Pydantic models are the source of truth. Regenerate the checked-in files:
@@ -326,10 +399,11 @@ This writes:
 
 - `openapi.yaml` and `openapi.json`
 - `app/data/clarity_demand_schema.json` (the generated development mock schema)
+- `app/data/clarity_demand_schema.confirmed.json` (the generated confirmed v1 schema)
 
-The confirmed v1 schema is `app/data/clarity_demand_schema.confirmed.json`.
 The reference data files (`strategic_objectives.json`, `scoring_rubric.json`,
-`baseline_metrics.json`) are plain JSON and are not regenerated by this script.
+`baseline_metrics.json`, `clarity_field_mapping.json`) are plain JSON and are
+not regenerated by this script.
 
 ## Tests
 
@@ -338,10 +412,13 @@ cd backend
 .venv/bin/python -m pytest
 ```
 
-The suite covers the scoring formula and every tier branch, date/duration
-parsing, fallback extraction against the three samples, the completeness
-brief, the API lifecycle (parse → get → approve → list), LLM JSON parsing and
-JSON Schema validation of a generated payload.
+The suite covers the scoring formula and every tier branch, the full 729-
+combination tier truth table, date/duration parsing, fallback extraction
+against the three samples, the completeness brief, the API lifecycle (parse →
+get → approve → list), the hard completeness gate, waiver and override-reason
+capture, the calibration report, Clarity mapping/sandbox dry-run validation,
+portfolio batch ranking, LLM JSON parsing and JSON Schema validation of a
+generated payload.
 
 ## Design notes
 

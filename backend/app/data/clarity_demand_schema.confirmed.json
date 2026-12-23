@@ -193,6 +193,19 @@
       "title": "FollowUpItem",
       "type": "object"
     },
+    "OverrideReasonCode": {
+      "description": "Structured reason for the PMO analyst overriding the recommended tier.",
+      "enum": [
+        "missing_context",
+        "strategic_priority",
+        "capacity_change",
+        "risk_compliance",
+        "data_quality",
+        "other"
+      ],
+      "title": "OverrideReasonCode",
+      "type": "string"
+    },
     "Rating": {
       "additionalProperties": false,
       "description": "A single 1-5 rating with written rationale.",
@@ -421,6 +434,75 @@
       ],
       "title": "Tier",
       "type": "string"
+    },
+    "TierDecision": {
+      "additionalProperties": false,
+      "description": "The recommended and confirmed tier, captured for calibration reporting.",
+      "properties": {
+        "recommended_tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "confirmed_tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "overridden": {
+          "default": false,
+          "title": "Overridden",
+          "type": "boolean"
+        },
+        "override_reason_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OverrideReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "ratings_corrected": {
+          "default": false,
+          "title": "Ratings Corrected",
+          "type": "boolean"
+        },
+        "corrected_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Corrected Fields",
+          "type": "array"
+        },
+        "recorded_by": {
+          "title": "Recorded By",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recommended_tier",
+        "confirmed_tier",
+        "recorded_by",
+        "recorded_at"
+      ],
+      "title": "TierDecision",
+      "type": "object"
     },
     "TraceabilityEntry": {
       "additionalProperties": false,
@@ -684,6 +766,17 @@
     },
     "completeness": {
       "$ref": "#/$defs/Completeness"
+    },
+    "tier_decision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TierDecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "traceability": {
       "items": {

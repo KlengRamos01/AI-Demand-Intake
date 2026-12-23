@@ -26,6 +26,15 @@ const BASIS_LABELS = {
   single_request_proxy: "Single-request P1 proxy",
 };
 
+const OVERRIDE_REASON_LABELS = {
+  missing_context: "Missing context",
+  strategic_priority: "Strategic priority",
+  capacity_change: "Capacity change",
+  risk_compliance: "Risk / compliance",
+  data_quality: "Data quality",
+  other: "Other",
+};
+
 const STATUS_LABELS = {
   pending_pmo_review: "Pending PMO review",
   approved: "Accepted (mock)",
@@ -92,6 +101,16 @@ async function readError(response) {
       return data.detail
         .map((item) => item.msg || JSON.stringify(item))
         .join("; ");
+    }
+    if (data.detail && typeof data.detail === "object") {
+      if (typeof data.detail.message === "string") {
+        let message = data.detail.message;
+        if (Array.isArray(data.detail.missing_fields) && data.detail.missing_fields.length) {
+          message += ` Missing: ${data.detail.missing_fields.map(fieldLabel).join(", ")}.`;
+        }
+        return message;
+      }
+      return JSON.stringify(data.detail);
     }
     return JSON.stringify(data);
   } catch {
@@ -179,8 +198,8 @@ export class DemandIntake extends HTMLElement {
             <p class="lede">
               Paste an email, chat thread or form note. The pipeline extracts the
               fields, scores impact, urgency and effort, checks completeness
-              against the mock Clarity schema and lets the PMO analyst correct
-              the extracted values and accept them with the tier.
+              against the Clarity demand contract and lets the PMO analyst
+              correct the extracted values and accept them with the tier.
             </p>
           </div>
           <div class="api-pill" id="api-pill" title="Checking the backend…">
@@ -704,6 +723,12 @@ export class DemandIntake extends HTMLElement {
     const tierField = this.shadowRoot.querySelector('[data-ref="approve-tier"]');
     const nameField = this.shadowRoot.querySelector('[data-ref="approve-name"]');
     const notesField = this.shadowRoot.querySelector('[data-ref="approve-notes"]');
+    const overrideReasonField = this.shadowRoot.querySelector(
+      '[data-ref="approve-override-reason"]',
+    );
+    const waiverReasonField = this.shadowRoot.querySelector(
+      '[data-ref="approve-waiver-reason"]',
+    );
     const errorField = this.shadowRoot.querySelector('[data-ref="approve-error"]');
     const button = this.shadowRoot.querySelector('[data-action="approve"]');
 
@@ -714,13 +739,36 @@ export class DemandIntake extends HTMLElement {
       return;
     }
 
-    const selectedTier = tierField ? tierField.value : this.payload.clarity_demand.triage.tier;
+    const recommendedTier = this.payload.clarity_demand.triage.tier;
+    const selectedTier = tierField ? tierField.value : recommendedTier;
     const notes = notesField ? notesField.value.trim() : "";
+    const overrideReason = overrideReasonField ? overrideReasonField.value : "";
+    const waiverReason = waiverReasonField ? waiverReasonField.value.trim() : "";
     const edits = this.collectDraftEdits(errorField);
     if (!edits) return;
 
+    if (selectedTier !== recommendedTier && !overrideReason) {
+      if (errorField) {
+        errorField.textContent = "Select an override reason code before changing the tier.";
+      }
+      if (overrideReasonField) overrideReasonField.focus();
+      return;
+    }
+
     if (this.localDemo) {
-      this.approveLocally({ name, tier: selectedTier, notes, edits });
+      const localResult = this.approveLocally({
+        name,
+        tier: selectedTier,
+        recommendedTier,
+        notes,
+        edits,
+        overrideReason,
+        waiverReason,
+      });
+      if (localResult && localResult.error) {
+        if (errorField) errorField.textContent = localResult.error;
+        return;
+      }
       this.draft = null;
       this.draftDemandId = null;
       this.renderResults();
@@ -750,9 +798,10 @@ export class DemandIntake extends HTMLElement {
           body: JSON.stringify({
             approved_by: name,
             confirmed_tier:
-              selectedTier === this.payload.clarity_demand.triage.tier
-                ? null
-                : selectedTier,
+              selectedTier === recommendedTier ? null : selectedTier,
+            override_reason_code:
+              selectedTier === recommendedTier ? null : overrideReason || null,
+            waiver_reason: waiverReason || null,
             confirmed_values: edits,
             notes: notes || null,
           }),
@@ -914,11 +963,43 @@ export class DemandIntake extends HTMLElement {
       demand.resources.some((resource) => resource.unconfirmed);
   }
 
-  approveLocally({ name, tier, notes, edits }) {
+  approveLocally({
+    name,
+    tier,
+    recommendedTier,
+    notes,
+    edits,
+    overrideReason,
+    waiverReason,
+  }) {
+    const snapshot = JSON.stringify(this.payload);
     const now = new Date().toISOString();
     const demand = this.payload.clarity_demand;
     const changed = this.applyEditsToDemand(demand, edits);
     this.refreshLocalCompleteness(demand);
+    const completeness = demand.completeness;
+
+    if (completeness.missing_fields.length) {
+      this.payload = JSON.parse(snapshot);
+      return {
+        error: `Cannot accept: required Clarity fields are still missing: ${completeness.missing_fields
+          .map(fieldLabel)
+          .join(", ")}.`,
+      };
+    }
+    const remaining = completeness.follow_up_brief || [];
+    if (remaining.length && !waiverReason) {
+      this.payload = JSON.parse(snapshot);
+      return {
+        error: `A waiver reason is required for: ${remaining
+          .map((item) => fieldLabel(item.field))
+          .join(", ")}.`,
+      };
+    }
+    if (tier !== recommendedTier && !overrideReason) {
+      this.payload = JSON.parse(snapshot);
+      return { error: "Select an override reason code before changing the tier." };
+    }
 
     demand.audit_log.push({
       timestamp: now,
@@ -929,8 +1010,21 @@ export class DemandIntake extends HTMLElement {
         : "Analyst confirmed the extracted values.",
     });
 
+    const waiverApplied = remaining.length > 0;
+    if (waiverApplied) {
+      demand.audit_log.push({
+        timestamp: now,
+        actor: name,
+        action: "approval_with_waiver",
+        notes: `Analyst accepted remaining ambiguous/unconfirmed fields (${remaining
+          .map((item) => item.field)
+          .join(", ")}). Waiver reason: ${waiverReason}`,
+      });
+    }
+
     const triage = demand.triage;
-    if (tier !== triage.tier) {
+    const overridden = tier !== recommendedTier;
+    if (overridden) {
       triage.tier = tier;
       triage.tier_label = TIER_LABELS[tier] || tier;
       triage.required_action = TIER_ACTIONS[tier] || "";
@@ -940,9 +1034,21 @@ export class DemandIntake extends HTMLElement {
         timestamp: now,
         actor: name,
         action: "tier_overridden",
-        notes: `Analyst set the tier to ${tier}.`,
+        notes: `Analyst set the tier to ${tier} from ${recommendedTier} (${overrideReason}).`,
       });
     }
+
+    demand.tier_decision = {
+      recommended_tier: recommendedTier,
+      confirmed_tier: tier,
+      overridden,
+      override_reason_code: overridden ? overrideReason : null,
+      note: notes || null,
+      ratings_corrected: false,
+      corrected_fields: changed,
+      recorded_by: name,
+      recorded_at: now,
+    };
 
     triage.analyst_confirmation_required = false;
     this.payload.review = {
@@ -951,6 +1057,8 @@ export class DemandIntake extends HTMLElement {
       approved_by: name,
       approved_at: now,
       notes: notes || null,
+      waiver_applied: waiverApplied,
+      waiver_reason: waiverApplied ? waiverReason : null,
     };
     demand.status = "approved";
     demand.audit_log.push({
@@ -962,8 +1070,11 @@ export class DemandIntake extends HTMLElement {
     });
     this.notice = {
       tone: "ok",
-      text: "Values and tier accepted in the local demo. Nothing was sent to the backend or Clarity.",
+      text: waiverApplied
+        ? `Values and tier accepted in the local demo with waiver: ${waiverReason}. Nothing was sent to the backend or Clarity.`
+        : "Values and tier accepted in the local demo. Nothing was sent to the backend or Clarity.",
     };
+    return { ok: true };
   }
 
   async copyJson() {
@@ -1286,6 +1397,7 @@ export class DemandIntake extends HTMLElement {
       </details>
     `;
 
+    const decision = demand.tier_decision;
     const approvalBlock = isApproved
       ? `
         <div class="tier-note">
@@ -1295,6 +1407,19 @@ export class DemandIntake extends HTMLElement {
           </div>
           <p>Values and tier accepted by ${esc(review.approved_by || "an analyst")}. Nothing was submitted to Clarity.</p>
           ${review.notes ? `<p class="muted">Note: ${esc(review.notes)}</p>` : ""}
+          ${review.waiver_applied ? `<p class="muted"><strong>Waiver applied:</strong> ${esc(review.waiver_reason || "No reason recorded")}</p>` : ""}
+          ${
+            decision && decision.overridden
+              ? `<p class="muted"><strong>Tier override:</strong> ${esc(decision.recommended_tier)} → ${esc(
+                  decision.confirmed_tier,
+                )} (${esc(decision.override_reason_code || "no reason code")})</p>`
+              : ""
+          }
+          ${
+            decision && decision.ratings_corrected
+              ? `<p class="muted">Ratings were corrected during review; priority score updated.</p>`
+              : ""
+          }
         </div>
       `
       : `
@@ -1309,6 +1434,20 @@ export class DemandIntake extends HTMLElement {
               ).join("")}
             </select>
           </label>
+          <label>Override reason
+            <select data-ref="approve-override-reason">
+              <option value="">Not overriding</option>
+              ${Object.entries(OVERRIDE_REASON_LABELS)
+                .map(
+                  ([value, label]) =>
+                    `<option value="${value}">${esc(label)}</option>`,
+                )
+                .join("")}
+            </select>
+          </label>
+          <label>Waiver reason
+            <input data-ref="approve-waiver-reason" placeholder="Required only for ambiguous items" />
+          </label>
           <label>Analyst
             <input data-ref="approve-name" placeholder="Your name" />
           </label>
@@ -1319,7 +1458,7 @@ export class DemandIntake extends HTMLElement {
           <span class="hint" data-ref="approve-error"></span>
         </div>
         <p class="muted">
-          This records the reviewed extracted values and the confirmed tier in one audit entry. It is a mock state transition; nothing is submitted to Clarity.
+          Missing required fields block acceptance. Ambiguous or unconfirmed fields need a waiver reason. Changing the recommended tier needs an override reason code. This records the reviewed values and tier in one audit entry; nothing is submitted to Clarity.
           ${
             this.localDemo
               ? " This is the local demo payload, so the change stays in the browser."

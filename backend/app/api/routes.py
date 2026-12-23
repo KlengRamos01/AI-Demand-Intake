@@ -9,18 +9,32 @@ from fastapi import APIRouter, HTTPException
 
 from ..config import settings
 from ..contracts import clarity_demand_json_schema
-from ..repositories.memory_store import store
-from ..schemas.clarity import ApprovalResponse, DemandPayload
+from ..repositories.memory_store import (
+    ApprovalBlockedError,
+    ApprovalValidationError,
+    store,
+)
+from ..schemas.clarity import (
+    ApprovalResponse,
+    ClarityValidationResult,
+    DemandPayload,
+)
 from ..schemas.intake import (
     ApprovalRequest,
     IntakeListResponse,
     IntakeRequest,
     IntakeSummary,
+    PortfolioRankRequest,
+    PortfolioRankResponse,
 )
+from ..services.calibration import build_calibration_report
+from ..services.clarity_mapping import validate_clarity_payload
 from ..services.confirmation import open_items_status
 from ..services.pipeline import process_intake
+from ..services.portfolio import PortfolioDemandNotFound, rank_portfolio
 from ..services.reference_data import (
     baseline_metrics,
+    clarity_field_mapping,
     scoring_rubric,
     strategic_objectives_document,
 )
@@ -96,6 +110,33 @@ def get_baseline_metrics() -> dict[str, Any]:
 
 
 @router.get(
+    "/meta/clarity-mapping",
+    tags=["contract"],
+    summary="Return the Clarity field mapping, lookups and formats",
+    description=(
+        "Maps internal payload fields to CA Clarity demand field IDs and "
+        "lookup codes used by the sandbox import dry run."
+    ),
+)
+def get_clarity_mapping() -> dict[str, Any]:
+    return clarity_field_mapping()
+
+
+@router.get(
+    "/meta/calibration-report",
+    tags=["review"],
+    summary="Summarise reviewed tiers, overrides and reasons",
+    description=(
+        "Calibration report for the PMO pilot: reviewed count, match rate, "
+        "override reason codes, most common tier disagreements and rating "
+        "corrections."
+    ),
+)
+def get_calibration_report() -> dict[str, Any]:
+    return build_calibration_report(store.list())
+
+
+@router.get(
     "/meta/open-items",
     tags=["reference data"],
     summary="Report confirmation status of the open PRD items",
@@ -130,6 +171,33 @@ async def parse_intake(request: IntakeRequest) -> DemandPayload:
     demand_id = store.next_id()
     payload = await process_intake(request, demand_id)
     return store.save(payload)
+
+
+@router.post(
+    "/intake/portfolio-rank",
+    response_model=PortfolioRankResponse,
+    tags=["triage"],
+    summary="Rank stored demands and apply the P1 top-fraction rule",
+    description=(
+        "Ranks existing stored payloads by priority score with deterministic "
+        "tie-breaks, assigns portfolio rank/size and recomputes the tier so "
+        "the configured top fraction becomes P1. Updates stored payloads but "
+        "does not submit anything to Clarity."
+    ),
+)
+def rank_intake_portfolio(body: PortfolioRankRequest) -> PortfolioRankResponse:
+    try:
+        return rank_portfolio(
+            demand_ids=body.demand_ids,
+            top_fraction=body.top_fraction,
+        )
+    except PortfolioDemandNotFound as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Demand '{exc.args[0]}' was not found.",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get(
@@ -186,11 +254,61 @@ def approve_intake(demand_id: str, body: ApprovalRequest) -> ApprovalResponse:
         raise HTTPException(
             status_code=404, detail=f"Demand '{demand_id}' was not found."
         )
-    updated = store.approve(
-        demand_id,
-        approved_by=body.approved_by,
-        confirmed_tier=body.confirmed_tier,
-        notes=body.notes,
-        confirmed_values=body.confirmed_values,
+    try:
+        updated = store.approve(
+            demand_id,
+            approved_by=body.approved_by,
+            confirmed_tier=body.confirmed_tier,
+            notes=body.notes,
+            confirmed_values=body.confirmed_values,
+            override_reason_code=body.override_reason_code,
+            waiver_reason=body.waiver_reason,
+        )
+    except ApprovalBlockedError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": exc.code,
+                "message": exc.message,
+                "missing_fields": exc.missing_fields,
+                "follow_up_brief": [
+                    item.model_dump(mode="json")
+                    for item in exc.follow_up_brief
+                ],
+            },
+        ) from exc
+    except ApprovalValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    message = (
+        "Extracted values and tier accepted with an analyst waiver "
+        f"({updated.review.waiver_reason}). Nothing was submitted."
+        if updated.review.waiver_applied
+        else None
     )
-    return ApprovalResponse(demand_id=demand_id, review=updated.review)
+    return ApprovalResponse(
+        demand_id=demand_id,
+        review=updated.review,
+        waiver_applied=updated.review.waiver_applied,
+        **({"message": message} if message else {}),
+    )
+
+
+@router.post(
+    "/intake/{demand_id}/clarity-validation",
+    response_model=ClarityValidationResult,
+    tags=["contract"],
+    summary="Dry-run validate a payload against the Clarity mapping",
+    description=(
+        "Validates required fields, lookup codes and formats, and returns "
+        "the mapped Clarity sandbox import record. It never submits to "
+        "Clarity; ready_for_import requires a valid mapping and approval."
+    ),
+)
+def validate_intake_for_clarity(demand_id: str) -> ClarityValidationResult:
+    payload = store.get(demand_id)
+    if payload is None:
+        raise HTTPException(
+            status_code=404, detail=f"Demand '{demand_id}' was not found."
+        )
+    return validate_clarity_payload(payload)

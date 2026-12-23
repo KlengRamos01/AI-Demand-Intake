@@ -69,6 +69,7 @@ def test_parse_get_list_and_approve() -> None:
         json={
             "approved_by": "pmo@example.com",
             "confirmed_tier": override_tier,
+            "override_reason_code": "strategic_priority",
             "notes": "Tier confirmed by the PMO.",
         },
     )
@@ -175,6 +176,7 @@ def test_approve_applies_corrections_and_rechecks_completeness() -> None:
         json={
             "approved_by": "pmo@example.com",
             "confirmed_tier": "P2",
+            "override_reason_code": "data_quality",
             "confirmed_values": edits,
         },
     )

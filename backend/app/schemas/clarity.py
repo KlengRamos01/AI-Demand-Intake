@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .common import (
     AuditEntry,
     ExtractionSource,
+    OverrideReasonCode,
     Rating,
     RequestType,
     Requester,
@@ -121,6 +122,51 @@ class StrategicObjectiveMatch(BaseModel):
     rationale: str | None = None
 
 
+class TierDecision(BaseModel):
+    """The recommended and confirmed tier, captured for calibration reporting."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recommended_tier: Tier
+    confirmed_tier: Tier
+    overridden: bool = False
+    override_reason_code: OverrideReasonCode | None = None
+    note: str | None = None
+    ratings_corrected: bool = False
+    corrected_fields: list[str] = Field(default_factory=list)
+    recorded_by: str
+    recorded_at: datetime
+
+
+class ClarityValidationIssue(BaseModel):
+    """One field-level result from the Clarity mapping dry run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    field: str
+    code: str
+    message: str
+    severity: Literal["error", "warning"] = "error"
+
+
+class ClarityValidationResult(BaseModel):
+    """Dry-run result of validating and mapping a payload for Clarity import."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    demand_id: str
+    validation_status: Literal["valid", "invalid"]
+    ready_for_import: bool
+    review_status: ReviewStatus
+    mapping_version: str
+    mapping_source: str
+    schema_source: Literal["mock", "clarity"]
+    checked_at: datetime
+    mapped_record: dict[str, Any] = Field(default_factory=dict)
+    errors: list[ClarityValidationIssue] = Field(default_factory=list)
+    warnings: list[ClarityValidationIssue] = Field(default_factory=list)
+
+
 class ClarityDemand(BaseModel):
     """The demand record the plug-in prepares for CA Clarity.
 
@@ -148,6 +194,7 @@ class ClarityDemand(BaseModel):
     financial_forecast: FinancialForecast
     resources: list[ResourceLine] = Field(default_factory=list)
     completeness: Completeness
+    tier_decision: TierDecision | None = None
     traceability: list[TraceabilityEntry] = Field(default_factory=list)
     audit_log: list[AuditEntry] = Field(default_factory=list)
 
@@ -178,6 +225,8 @@ class ReviewState(BaseModel):
     approved_by: str | None = None
     approved_at: datetime | None = None
     notes: str | None = None
+    waiver_applied: bool = False
+    waiver_reason: str | None = None
 
 
 class DemandPayload(BaseModel):
@@ -198,6 +247,7 @@ class ApprovalResponse(BaseModel):
 
     demand_id: str
     review: ReviewState
+    waiver_applied: bool = False
     message: str = (
         "Extracted values and tier accepted for Clarity import (mock). "
         "Nothing was submitted."

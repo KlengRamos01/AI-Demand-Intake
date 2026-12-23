@@ -1,0 +1,140 @@
+{
+  "mapping_version": "1.0.0",
+  "status": "confirmed",
+  "confirmed_by": "Business owner",
+  "confirmed_at": "2026-12-23",
+  "target": "CA Clarity PPM v1 sandbox",
+  "source": "app/data/clarity_field_mapping.json",
+  "sandbox_fixture": "samples/clarity_sandbox_import.json",
+  "fields": {
+    "demand_id": {
+      "target": "externalDemandId",
+      "clarity_field_id": "CLR-DEM-000",
+      "required": true,
+      "description": "Internal demand identifier used as the Clarity external reference."
+    },
+    "name": {
+      "target": "demandName",
+      "clarity_field_id": "CLR-DEM-001",
+      "required": true
+    },
+    "description": {
+      "target": "demandDescription",
+      "clarity_field_id": "CLR-DEM-002",
+      "required": true
+    },
+    "sponsor": {
+      "target": "sponsorName",
+      "clarity_field_id": "CLR-DEM-003",
+      "required": true
+    },
+    "business_unit": {
+      "target": "businessUnit",
+      "clarity_field_id": "CLR-DEM-004",
+      "required": true
+    },
+    "request_type": {
+      "target": "requestTypeCode",
+      "clarity_field_id": "CLR-DEM-005",
+      "required": true,
+      "lookup": "request_type"
+    },
+    "requested_start_date": {
+      "target": "requestedStartDate",
+      "clarity_field_id": "CLR-DEM-006",
+      "required": true,
+      "format": "date"
+    },
+    "requested_end_date": {
+      "target": "requestedEndDate",
+      "clarity_field_id": "CLR-DEM-007",
+      "required": true,
+      "format": "date"
+    },
+    "priority_score": {
+      "target": "priorityScore",
+      "clarity_field_id": "CLR-DEM-008",
+      "required": true
+    },
+    "triage.tier": {
+      "target": "priorityTierCode",
+      "clarity_field_id": "CLR-DEM-009",
+      "required": true,
+      "lookup": "tier"
+    },
+    "strategic_objectives": {
+      "target": "strategicObjectiveIds",
+      "clarity_field_id": "CLR-DEM-010",
+      "required": true,
+      "transform": "list",
+      "item_field": "id"
+    },
+    "financial_forecast.currency": {
+      "target": "currencyCode",
+      "clarity_field_id": "CLR-FIN-001",
+      "required": true,
+      "format": "currency"
+    },
+    "financial_forecast.fiscal_period": {
+      "target": "fiscalPeriod",
+      "clarity_field_id": "CLR-FIN-002",
+      "required": true,
+      "format": "fiscal_period"
+    },
+    "financial_forecast.capex": {
+      "target": "capex",
+      "clarity_field_id": "CLR-FIN-003",
+      "required": false
+    },
+    "financial_forecast.opex": {
+      "target": "opex",
+      "clarity_field_id": "CLR-FIN-004",
+      "required": false
+    },
+    "financial_forecast.benefit": {
+      "target": "expectedBenefit",
+      "clarity_field_id": "CLR-FIN-005",
+      "required": false
+    },
+    "resources": {
+      "target": "resourceLines",
+      "clarity_field_id": "CLR-RES-001",
+      "required": true,
+      "transform": "resource_lines"
+    }
+  },
+  "resource_line_mapping": {
+    "role": "role",
+    "fte_min": "fteMin",
+    "fte_max": "fteMax",
+    "duration_weeks_min": "durationWeeksMin",
+    "duration_weeks_max": "durationWeeksMax"
+  },
+  "lookups": {
+    "request_type": {
+      "new_capability": "NEW_CAPABILITY",
+      "enhancement": "ENHANCEMENT",
+      "compliance": "COMPLIANCE",
+      "infrastructure": "INFRASTRUCTURE",
+      "research": "RESEARCH",
+      "other": "OTHER"
+    },
+    "tier": {
+      "P1": "P1_CRITICAL",
+      "P2": "P2_QUICK_WIN",
+      "P3": "P3_PLANNED",
+      "P4": "P4_BACKLOG",
+      "DEFER": "DEFER_REVISIT",
+      "DROP": "DROP_REJECT"
+    }
+  },
+  "formats": {
+    "date": "^\\d{4}-\\d{2}-\\d{2}$",
+    "currency": "^[A-Z]{3}$",
+    "fiscal_period": "^FY\\d{4}-Q[1-4]$"
+  },
+  "notes": [
+    "Field IDs and lookup codes mirror the confirmed CA Clarity PPM v1 sandbox import contract.",
+    "The validator is a dry run: it reports errors and warnings and returns the mapped record without submitting anything."
+  ]
+}

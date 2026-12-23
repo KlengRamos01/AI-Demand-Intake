@@ -5,16 +5,45 @@ from __future__ import annotations
 import threading
 from datetime import datetime, timezone
 
-from ..schemas.clarity import DemandPayload
+from ..schemas.clarity import (
+    Completeness,
+    DemandPayload,
+    FollowUpItem,
+    TierDecision,
+)
 from ..schemas.common import (
     TIER_ACTIONS,
     TIER_LABELS,
     AuditEntry,
+    OverrideReasonCode,
     ReviewStatus,
     Tier,
 )
 from ..schemas.intake import DemandEdits
 from ..services.completeness import reassess_completeness
+from ..services.scorer import compute_score
+
+
+class ApprovalBlockedError(Exception):
+    """The review gate refused acceptance; the payload remains pending."""
+
+    def __init__(
+        self,
+        *,
+        code: str,
+        message: str,
+        missing_fields: list[str] | None = None,
+        follow_up_brief: list[FollowUpItem] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.missing_fields = missing_fields or []
+        self.follow_up_brief = follow_up_brief or []
+
+
+class ApprovalValidationError(Exception):
+    """The approval request is missing a required analyst decision field."""
 
 
 class InMemoryDemandStore:
@@ -86,6 +115,22 @@ class InMemoryDemandStore:
                     changed.append(f"financial_forecast.{field}")
             finance.unconfirmed = False
 
+        if edits.ratings is not None:
+            ratings = demand.ratings
+            ratings_changed = False
+            for name in ("impact", "urgency", "effort"):
+                new_rating = getattr(edits.ratings, name)
+                if getattr(ratings, name) != new_rating:
+                    setattr(ratings, name, new_rating)
+                    changed.append(f"ratings.{name}")
+                    ratings_changed = True
+            if ratings_changed:
+                demand.priority_score = compute_score(
+                    ratings.impact.value,
+                    ratings.urgency.value,
+                    ratings.effort.value,
+                )
+
         if edits.resources is not None:
             old_resources = [resource.model_dump() for resource in demand.resources]
             new_resources = [
@@ -98,6 +143,27 @@ class InMemoryDemandStore:
 
         return changed
 
+    @staticmethod
+    def _record_blocked(
+        stored: DemandPayload,
+        *,
+        now: datetime,
+        actor: str,
+        code: str,
+        message: str,
+    ) -> DemandPayload:
+        """Record a refused acceptance on the stored payload without edits."""
+        blocked = stored.model_copy(deep=True)
+        blocked.clarity_demand.audit_log.append(
+            AuditEntry(
+                timestamp=now,
+                actor=actor,
+                action="approval_blocked",
+                notes=f"{message} (code: {code}).",
+            )
+        )
+        return blocked
+
     def approve(
         self,
         demand_id: str,
@@ -105,20 +171,94 @@ class InMemoryDemandStore:
         confirmed_tier: Tier | None = None,
         notes: str | None = None,
         confirmed_values: DemandEdits | None = None,
+        override_reason_code: OverrideReasonCode | None = None,
+        waiver_reason: str | None = None,
     ) -> DemandPayload:
         with self._lock:
             stored = self._items[demand_id]
-            payload = stored.model_copy(deep=True)
-            if payload.review.status == ReviewStatus.APPROVED:
-                return payload
+            if stored.review.status == ReviewStatus.APPROVED:
+                return stored
 
+            payload = stored.model_copy(deep=True)
             now = datetime.now(timezone.utc)
+            changed: list[str] = []
+
             if confirmed_values is not None:
                 changed = self._apply_edits(payload, confirmed_values)
                 payload.clarity_demand.completeness = reassess_completeness(
                     payload.clarity_demand,
                     payload.clarity_demand.completeness,
                 )
+
+            completeness: Completeness = payload.clarity_demand.completeness
+            recommended_tier = payload.clarity_demand.triage.tier
+
+            # Hard gate: missing required fields cannot be waived.
+            if completeness.missing_fields:
+                message = (
+                    "Cannot accept: required Clarity fields are still missing: "
+                    + ", ".join(completeness.missing_fields)
+                    + "."
+                )
+                self._items[demand_id] = self._record_blocked(
+                    stored,
+                    now=now,
+                    actor=approved_by,
+                    code="required_fields_missing",
+                    message=message,
+                )
+                raise ApprovalBlockedError(
+                    code="required_fields_missing",
+                    message=message,
+                    missing_fields=completeness.missing_fields,
+                    follow_up_brief=completeness.follow_up_brief,
+                )
+
+            # Ambiguous or unconfirmed values need an explicit analyst waiver.
+            waiver_text = (waiver_reason or "").strip()
+            waiver_applied = bool(completeness.follow_up_brief)
+            if waiver_applied and not waiver_text:
+                fields = [item.field for item in completeness.follow_up_brief]
+                message = (
+                    "Cannot accept: ambiguous or unconfirmed fields require a "
+                    "waiver reason: " + ", ".join(fields) + "."
+                )
+                self._items[demand_id] = self._record_blocked(
+                    stored,
+                    now=now,
+                    actor=approved_by,
+                    code="waiver_required",
+                    message=message,
+                )
+                raise ApprovalBlockedError(
+                    code="waiver_required",
+                    message=message,
+                    follow_up_brief=completeness.follow_up_brief,
+                )
+
+            tier_changed = (
+                confirmed_tier is not None and confirmed_tier != recommended_tier
+            )
+            if tier_changed and override_reason_code is None:
+                message = (
+                    "An override reason code is required when changing the "
+                    f"recommended tier from {recommended_tier.value} to "
+                    f"{confirmed_tier.value}."
+                )
+                self._items[demand_id] = self._record_blocked(
+                    stored,
+                    now=now,
+                    actor=approved_by,
+                    code="override_reason_required",
+                    message=message,
+                )
+                raise ApprovalValidationError(message)
+
+            ratings_corrected = any(
+                field.startswith("ratings.") for field in changed
+            )
+
+            if confirmed_values is not None:
                 payload.clarity_demand.audit_log.append(
                     AuditEntry(
                         timestamp=now,
@@ -134,8 +274,26 @@ class InMemoryDemandStore:
                     )
                 )
 
+            if waiver_applied:
+                waived_fields = ", ".join(
+                    item.field for item in completeness.follow_up_brief
+                )
+                payload.clarity_demand.audit_log.append(
+                    AuditEntry(
+                        timestamp=now,
+                        actor=approved_by,
+                        action="approval_with_waiver",
+                        notes=(
+                            f"Analyst accepted remaining ambiguous/unconfirmed "
+                            f"fields ({waived_fields}). Waiver reason: "
+                            f"{waiver_text}"
+                        ),
+                    )
+                )
+
             triage = payload.clarity_demand.triage
-            if confirmed_tier is not None and confirmed_tier != triage.tier:
+            if tier_changed:
+                assert confirmed_tier is not None
                 triage.tier = confirmed_tier
                 triage.tier_label = TIER_LABELS[confirmed_tier]
                 triage.required_action = TIER_ACTIONS[confirmed_tier]
@@ -150,16 +308,34 @@ class InMemoryDemandStore:
                         actor=approved_by,
                         action="tier_overridden",
                         notes=(
-                            f"Analyst set the tier to {confirmed_tier.value}."
+                            f"Analyst set the tier to {confirmed_tier.value} "
+                            f"from {recommended_tier.value} "
+                            f"({override_reason_code.value})."
                         ),
                     )
                 )
+
+            payload.clarity_demand.tier_decision = TierDecision(
+                recommended_tier=recommended_tier,
+                confirmed_tier=triage.tier,
+                overridden=tier_changed,
+                override_reason_code=(
+                    override_reason_code if tier_changed else None
+                ),
+                note=notes,
+                ratings_corrected=ratings_corrected,
+                corrected_fields=changed,
+                recorded_by=approved_by,
+                recorded_at=now,
+            )
 
             triage.analyst_confirmation_required = False
             payload.review.status = ReviewStatus.APPROVED
             payload.review.approved_by = approved_by
             payload.review.approved_at = now
             payload.review.notes = notes
+            payload.review.waiver_applied = waiver_applied
+            payload.review.waiver_reason = waiver_text if waiver_applied else None
             payload.clarity_demand.status = ReviewStatus.APPROVED
             payload.clarity_demand.audit_log.append(
                 AuditEntry(

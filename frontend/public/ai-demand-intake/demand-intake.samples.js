@@ -57,7 +57,7 @@ export const DEMO_PAYLOAD = {
     demand_id: "DEM-2026-0001",
     created_at: "2026-12-07T09:30:00Z",
     schema_version: "1.0.0",
-    schema_source: "mock",
+    schema_source: "clarity",
     extraction_source: "fallback",
     model: null,
     pipeline_version: "1.0.0",
@@ -99,11 +99,11 @@ export const DEMO_PAYLOAD = {
       tier: "P4",
       tier_label: "Backlog",
       required_action: "Place in the backlog; review quarterly.",
-      basis: "provisional_score_band",
+      basis: "rule",
       analyst_confirmation_required: true,
       portfolio_rank_required: false,
       rationale:
-        "impact 5 (high), urgency 4, effort 4, score 2.25; tier P4 via provisional_score_band. A mid-range rating combination has no confirmed rule yet; this mapping is provisional and requires analyst confirmation.",
+        "impact 5 (high), urgency 4, effort 4, score 2.25; tier P4 via rule. Mid-range mapping confirmed in the scoring rubric.",
     },
     strategic_objectives: [
       {
@@ -163,6 +163,7 @@ export const DEMO_PAYLOAD = {
       follow_up_brief: [],
       flagged_to_analyst: false,
     },
+    tier_decision: null,
     traceability: [
       {
         field: "name",
@@ -214,7 +215,7 @@ export const DEMO_PAYLOAD = {
         timestamp: "2026-12-07T09:30:00Z",
         actor: "system",
         action: "priority_scored",
-        notes: "Score 2.25; tier P4 (provisional_score_band).",
+        notes: "Score 2.25; tier P4 (rule).",
       },
       {
         timestamp: "2026-12-07T09:30:00Z",
@@ -231,6 +232,8 @@ export const DEMO_PAYLOAD = {
     approved_by: null,
     approved_at: null,
     notes: null,
+    waiver_applied: false,
+    waiver_reason: null,
   },
 };
 

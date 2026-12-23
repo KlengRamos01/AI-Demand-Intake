@@ -262,10 +262,56 @@ reference data and served by the API:
 - **Checks.** 67 backend tests passed; contracts were regenerated and the
   Next.js demo build passed.
 
+## Review gate, calibration, Clarity mapping and portfolio ranking
+
+Implemented improvements 1–5 and updated the associated artefacts:
+
+1. **User stories and traceability.** Added `docs/user-stories.md` with
+   personas (requester, PMO analyst, PMO lead/governance, platform admin),
+   Given/When/Then acceptance criteria, negative paths and a story → API/UI →
+   test traceability matrix. Added `docs/tier-truth-table.md` with the full
+   rating-combination coverage summary.
+2. **Completeness hard gate and waivers.** Approval now returns HTTP 409
+   `required_fields_missing` while required fields are missing (even if a
+   waiver is supplied) and records `approval_blocked` without changing review
+   state. Remaining ambiguous/unconfirmed follow-up items require
+   `waiver_reason` (HTTP 409 `waiver_required` otherwise) and are recorded as
+   `approval_with_waiver` with `review.waiver_applied` / `waiver_reason`.
+3. **Clarity field mapping and sandbox fixture.** Added
+   `backend/app/data/clarity_field_mapping.json` (field IDs, target names,
+   request-type/tier lookup codes, resource mapping, date/currency/fiscal
+   format rules), `GET /api/v1/meta/clarity-mapping`,
+   `POST /api/v1/intake/{demand_id}/clarity-validation` (dry run, never
+   submits), a CLI validator (`backend/scripts/validate_clarity_mapping.py`)
+   and `backend/samples/clarity_sandbox_import.json` covering every target.
+4. **Tier truth table and override capture.** Added 729-combination truth-table
+   tests in `backend/tests/test_scorer.py`. Approval accepts optional
+   `ratings` edits (recomputing `priority_score`); tier changes require
+   `override_reason_code` and store `tier_decision` (recommended/confirmed
+   tier, reason code, note, `ratings_corrected`, corrected fields).
+   `GET /api/v1/meta/calibration-report` aggregates reviewed counts, match
+   rate, override reasons, disagreements, rating corrections and waivers.
+5. **Portfolio batch ranking.** Added `POST /api/v1/intake/portfolio-rank` with
+   deterministic tie-breaks (score desc, effort asc, impact desc, urgency desc,
+   created earlier, demand ID asc), top-fraction P1 assignment, and stored
+   `portfolio_rank` / `portfolio_size` / `portfolio_percentile` plus
+   `portfolio_ranked` audit entries. Parsing/fallback behaviour is unchanged.
+
+**Widget and artefacts.** The web component approval form now captures waiver
+and override reasons, blocks local demo approval consistently with the API,
+and displays waiver/override/rating-correction state after acceptance. The
+component was synced to `frontend/public/ai-demand-intake`, contracts were
+regenerated, and READMEs, samples docs and the journal were updated.
+
+**Checks.** 72 backend tests passed, `node --check` passed for the component
+files, the Clarity fixture check passed (17 targets), and the Next.js demo
+build passed.
+
 ## Where things stand
 
 The server, browser widget, demo website, screen cleanup, editable review, the
-three Word documents and the open PRD items are complete and confirmed for v1.
+three Word documents, the open PRD items and improvements 1–5 are complete for
+v1.
 
 1. The confirmed v1 Clarity schema and reference data are in place; supply a
    newer schema or updated reference data if the target Clarity instance changes.

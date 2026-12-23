@@ -76,7 +76,11 @@ frontend/
   P1–Drop with P4 Backlog split from Defer; all
   live in the synced component in `../web-component`.
 - The PMO analyst can correct extracted fields and use **Accept values & tier**
-  to send the reviewed values, chosen tier and note together.
+  to send the reviewed values, chosen tier, optional override reason code,
+  optional waiver reason and note together.
+- Missing required fields block acceptance; ambiguous/unconfirmed items need a
+  waiver reason; changing the recommended tier needs an override reason code.
+  Accepted results display the waiver, override and rating-correction state.
 - Acceptance is a mock PMO gate. Nothing is submitted to CA Clarity.
 - The payload contract is documented in `backend/openapi.yaml`; the UI mirrors
   it but does not define it.

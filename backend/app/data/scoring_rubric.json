@@ -133,7 +133,15 @@
       "min_urgency": 4.5,
       "max_effort_exclusive": 4.5
     },
-    "notes": "Confirmed score rule: high impact AND high urgency AND effort not high. When portfolio_rank and portfolio_size are supplied, the top portfolio rank fraction is still applied as the P1 rule."
+    "notes": "Confirmed score rule: high impact AND high urgency AND effort not high. When portfolio_rank and portfolio_size are supplied, the top portfolio rank fraction applies as the P1 rule. Batch ranking uses tie_break_order.",
+    "tie_break_order": [
+      "priority_score desc",
+      "effort asc",
+      "impact desc",
+      "urgency desc",
+      "created_at asc",
+      "demand_id asc"
+    ]
   },
   "midrange_policy": {
     "status": "confirmed",

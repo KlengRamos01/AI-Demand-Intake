@@ -90,6 +90,7 @@ def decide_tier(
     *,
     portfolio_rank: int | None = None,
     portfolio_size: int | None = None,
+    portfolio_top_fraction: float | None = None,
 ) -> Triage:
     """Apply the process-map rules, then the rubric-driven policies.
 
@@ -118,7 +119,11 @@ def decide_tier(
     rank_is_top = False
     if rank_available:
         assert portfolio_rank is not None and portfolio_size is not None
-        top_fraction = float(policy.get("portfolio_rank_top_fraction", 0.15))
+        top_fraction = float(
+            portfolio_top_fraction
+            if portfolio_top_fraction is not None
+            else policy.get("portfolio_rank_top_fraction", 0.15)
+        )
         portfolio_percentile = round(portfolio_rank / portfolio_size * 100, 2)
         rank_is_top = portfolio_rank / portfolio_size <= top_fraction
         applied_portfolio_rank = portfolio_rank

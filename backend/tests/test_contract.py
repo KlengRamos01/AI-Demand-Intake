@@ -64,3 +64,7 @@ def test_openapi_contains_reference_endpoints() -> None:
     assert "/api/v1/strategic-objectives" in paths
     assert "/api/v1/schema/clarity-demand" in paths
     assert "/api/v1/meta/scoring-rubric" in paths
+    assert "/api/v1/meta/clarity-mapping" in paths
+    assert "/api/v1/meta/calibration-report" in paths
+    assert "/api/v1/intake/portfolio-rank" in paths
+    assert "/api/v1/intake/{demand_id}/clarity-validation" in paths

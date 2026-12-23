@@ -84,6 +84,41 @@ paths:
                 type: object
                 title: Response Get Baseline Metrics Api V1 Meta Baseline Metrics
                   Get
+  /api/v1/meta/clarity-mapping:
+    get:
+      tags:
+      - contract
+      summary: Return the Clarity field mapping, lookups and formats
+      description: Maps internal payload fields to CA Clarity demand field IDs and
+        lookup codes used by the sandbox import dry run.
+      operationId: get_clarity_mapping_api_v1_meta_clarity_mapping_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Clarity Mapping Api V1 Meta Clarity Mapping Get
+  /api/v1/meta/calibration-report:
+    get:
+      tags:
+      - review
+      summary: Summarise reviewed tiers, overrides and reasons
+      description: 'Calibration report for the PMO pilot: reviewed count, match rate,
+        override reason codes, most common tier disagreements and rating corrections.'
+      operationId: get_calibration_report_api_v1_meta_calibration_report_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Calibration Report Api V1 Meta Calibration Report
+                  Get
   /api/v1/meta/open-items:
     get:
       tags:
@@ -124,6 +159,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DemandPayload'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/intake/portfolio-rank:
+    post:
+      tags:
+      - triage
+      summary: Rank stored demands and apply the P1 top-fraction rule
+      description: Ranks existing stored payloads by priority score with deterministic
+        tie-breaks, assigns portfolio rank/size and recomputes the tier so the configured
+        top fraction becomes P1. Updates stored payloads but does not submit anything
+        to Clarity.
+      operationId: rank_intake_portfolio_api_v1_intake_portfolio_rank_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioRankRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioRankResponse'
         '422':
           description: Validation Error
           content:
@@ -203,6 +267,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/intake/{demand_id}/clarity-validation:
+    post:
+      tags:
+      - contract
+      summary: Dry-run validate a payload against the Clarity mapping
+      description: Validates required fields, lookup codes and formats, and returns
+        the mapped Clarity sandbox import record. It never submits to Clarity; ready_for_import
+        requires a valid mapping and approval.
+      operationId: validate_intake_for_clarity_api_v1_intake__demand_id__clarity_validation_post
+      parameters:
+      - name: demand_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Demand Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClarityValidationResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /:
     get:
       tags:
@@ -253,6 +346,20 @@ components:
           - type: 'null'
           description: Extracted values reviewed by the analyst. Sent together with
             the tier so corrections and acceptance are recorded in one action.
+        override_reason_code:
+          anyOf:
+          - $ref: '#/components/schemas/OverrideReasonCode'
+          - type: 'null'
+          description: Required when confirmed_tier differs from the recommended tier;
+            captured for pilot calibration.
+        waiver_reason:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Waiver Reason
+          description: Required to accept a payload whose remaining follow-up items
+            are ambiguous or unconfirmed. Missing required fields can never be waived.
         notes:
           anyOf:
           - type: string
@@ -272,6 +379,10 @@ components:
           title: Demand Id
         review:
           $ref: '#/components/schemas/ReviewState'
+        waiver_applied:
+          type: boolean
+          title: Waiver Applied
+          default: false
         message:
           type: string
           title: Message
@@ -370,6 +481,10 @@ components:
           title: Resources
         completeness:
           $ref: '#/components/schemas/Completeness'
+        tier_decision:
+          anyOf:
+          - $ref: '#/components/schemas/TierDecision'
+          - type: 'null'
         traceability:
           items:
             $ref: '#/components/schemas/TraceabilityEntry'
@@ -403,6 +518,92 @@ components:
         (ratings, triage, completeness, traceability, audit log) are carried
 
         alongside because the PRD requires them in the payload.'
+    ClarityValidationIssue:
+      properties:
+        field:
+          type: string
+          title: Field
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        severity:
+          type: string
+          enum:
+          - error
+          - warning
+          title: Severity
+          default: error
+      additionalProperties: false
+      type: object
+      required:
+      - field
+      - code
+      - message
+      title: ClarityValidationIssue
+      description: One field-level result from the Clarity mapping dry run.
+    ClarityValidationResult:
+      properties:
+        demand_id:
+          type: string
+          title: Demand Id
+        validation_status:
+          type: string
+          enum:
+          - valid
+          - invalid
+          title: Validation Status
+        ready_for_import:
+          type: boolean
+          title: Ready For Import
+        review_status:
+          $ref: '#/components/schemas/ReviewStatus'
+        mapping_version:
+          type: string
+          title: Mapping Version
+        mapping_source:
+          type: string
+          title: Mapping Source
+        schema_source:
+          type: string
+          enum:
+          - mock
+          - clarity
+          title: Schema Source
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+        mapped_record:
+          additionalProperties: true
+          type: object
+          title: Mapped Record
+        errors:
+          items:
+            $ref: '#/components/schemas/ClarityValidationIssue'
+          type: array
+          title: Errors
+        warnings:
+          items:
+            $ref: '#/components/schemas/ClarityValidationIssue'
+          type: array
+          title: Warnings
+      additionalProperties: false
+      type: object
+      required:
+      - demand_id
+      - validation_status
+      - ready_for_import
+      - review_status
+      - mapping_version
+      - mapping_source
+      - schema_source
+      - checked_at
+      title: ClarityValidationResult
+      description: Dry-run result of validating and mapping a payload for Clarity
+        import.
     Completeness:
       properties:
         is_complete:
@@ -471,6 +672,10 @@ components:
         financial_forecast:
           anyOf:
           - $ref: '#/components/schemas/FinancialEdit'
+          - type: 'null'
+        ratings:
+          anyOf:
+          - $ref: '#/components/schemas/Ratings'
           - type: 'null'
         resources:
           anyOf:
@@ -757,6 +962,18 @@ components:
       - extraction_source
       title: IntakeSummary
       description: Compact row for the intake queue.
+    OverrideReasonCode:
+      type: string
+      enum:
+      - missing_context
+      - strategic_priority
+      - capacity_change
+      - risk_compliance
+      - data_quality
+      - other
+      title: OverrideReasonCode
+      description: Structured reason for the PMO analyst overriding the recommended
+        tier.
     PayloadMeta:
       properties:
         demand_id:
@@ -806,6 +1023,107 @@ components:
       - extraction_source
       title: PayloadMeta
       description: Provenance and processing metadata for a payload.
+    PortfolioRankRequest:
+      properties:
+        demand_ids:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Demand Ids
+          description: Existing demand IDs to rank together. Omit to rank every stored
+            demand; an empty list is rejected.
+        top_fraction:
+          anyOf:
+          - type: number
+            maximum: 1.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Top Fraction
+          description: Optional override for the P1 top fraction; defaults to p1_policy.portfolio_rank_top_fraction
+            in the scoring rubric.
+      additionalProperties: false
+      type: object
+      title: PortfolioRankRequest
+      description: Batch ranking request for one or more stored demands.
+    PortfolioRankResponse:
+      properties:
+        portfolio_size:
+          type: integer
+          minimum: 1.0
+          title: Portfolio Size
+        top_fraction:
+          type: number
+          maximum: 1.0
+          exclusiveMinimum: 0.0
+          title: Top Fraction
+        top_count:
+          type: integer
+          minimum: 0.0
+          title: Top Count
+        tie_break_order:
+          items:
+            type: string
+          type: array
+          title: Tie Break Order
+        items:
+          items:
+            $ref: '#/components/schemas/PortfolioRankedItem'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - portfolio_size
+      - top_fraction
+      - top_count
+      - tie_break_order
+      - items
+      title: PortfolioRankResponse
+      description: Result of a batch portfolio ranking run.
+    PortfolioRankedItem:
+      properties:
+        rank:
+          type: integer
+          minimum: 1.0
+          title: Rank
+        demand_id:
+          type: string
+          title: Demand Id
+        name:
+          type: string
+          title: Name
+        priority_score:
+          type: number
+          title: Priority Score
+        tier:
+          $ref: '#/components/schemas/Tier'
+        basis:
+          type: string
+          title: Basis
+        portfolio_size:
+          type: integer
+          minimum: 1.0
+          title: Portfolio Size
+        portfolio_percentile:
+          type: number
+          maximum: 100.0
+          minimum: 0.0
+          title: Portfolio Percentile
+      additionalProperties: false
+      type: object
+      required:
+      - rank
+      - demand_id
+      - name
+      - priority_score
+      - tier
+      - basis
+      - portfolio_size
+      - portfolio_percentile
+      title: PortfolioRankedItem
+      description: One demand's place in the portfolio ranking.
     Rating:
       properties:
         value:
@@ -945,6 +1263,15 @@ components:
           - type: string
           - type: 'null'
           title: Notes
+        waiver_applied:
+          type: boolean
+          title: Waiver Applied
+          default: false
+        waiver_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Waiver Reason
       additionalProperties: false
       type: object
       title: ReviewState
@@ -994,6 +1321,50 @@ components:
       - DROP
       title: Tier
       description: Triage tiers from the process map, with Backlog and Defer split.
+    TierDecision:
+      properties:
+        recommended_tier:
+          $ref: '#/components/schemas/Tier'
+        confirmed_tier:
+          $ref: '#/components/schemas/Tier'
+        overridden:
+          type: boolean
+          title: Overridden
+          default: false
+        override_reason_code:
+          anyOf:
+          - $ref: '#/components/schemas/OverrideReasonCode'
+          - type: 'null'
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        ratings_corrected:
+          type: boolean
+          title: Ratings Corrected
+          default: false
+        corrected_fields:
+          items:
+            type: string
+          type: array
+          title: Corrected Fields
+        recorded_by:
+          type: string
+          title: Recorded By
+        recorded_at:
+          type: string
+          format: date-time
+          title: Recorded At
+      additionalProperties: false
+      type: object
+      required:
+      - recommended_tier
+      - confirmed_tier
+      - recorded_by
+      - recorded_at
+      title: TierDecision
+      description: The recommended and confirmed tier, captured for calibration reporting.
     TraceabilityEntry:
       properties:
         field:

@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .clarity import ResourceLine, ReviewState
-from .common import ExtractionSource, RequestType, Requester, ReviewStatus, Tier
+from .clarity import Ratings, ResourceLine, ReviewState
+from .common import (
+    ExtractionSource,
+    OverrideReasonCode,
+    RequestType,
+    Requester,
+    ReviewStatus,
+    Tier,
+)
 
 
 class IntakeRequest(BaseModel):
@@ -114,6 +121,7 @@ class DemandEdits(BaseModel):
     requested_start_date: date | None = None
     requested_end_date: date | None = None
     financial_forecast: FinancialEdit | None = None
+    ratings: Ratings | None = None
     resources: list[ResourceLine] | None = None
 
 
@@ -132,6 +140,21 @@ class ApprovalRequest(BaseModel):
         description=(
             "Extracted values reviewed by the analyst. Sent together with the "
             "tier so corrections and acceptance are recorded in one action."
+        ),
+    )
+    override_reason_code: OverrideReasonCode | None = Field(
+        default=None,
+        description=(
+            "Required when confirmed_tier differs from the recommended tier; "
+            "captured for pilot calibration."
+        ),
+    )
+    waiver_reason: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "Required to accept a payload whose remaining follow-up items are "
+            "ambiguous or unconfirmed. Missing required fields can never be waived."
         ),
     )
     notes: str | None = Field(default=None, description="Optional analyst note.")
@@ -165,3 +188,64 @@ class IntakeListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: list[IntakeSummary]
+
+
+class PortfolioRankRequest(BaseModel):
+    """Batch ranking request for one or more stored demands."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    demand_ids: list[str] | None = Field(
+        default=None,
+        description=(
+            "Existing demand IDs to rank together. Omit to rank every stored "
+            "demand; an empty list is rejected."
+        ),
+    )
+    top_fraction: float | None = Field(
+        default=None,
+        gt=0,
+        le=1,
+        description=(
+            "Optional override for the P1 top fraction; defaults to "
+            "p1_policy.portfolio_rank_top_fraction in the scoring rubric."
+        ),
+    )
+
+    @field_validator("demand_ids")
+    @classmethod
+    def _validate_demand_ids(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        if not value:
+            raise ValueError("demand_ids must contain at least one demand ID")
+        if len(set(value)) != len(value):
+            raise ValueError("demand_ids must not contain duplicates")
+        return value
+
+
+class PortfolioRankedItem(BaseModel):
+    """One demand's place in the portfolio ranking."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rank: int = Field(ge=1)
+    demand_id: str
+    name: str
+    priority_score: float
+    tier: Tier
+    basis: str
+    portfolio_size: int = Field(ge=1)
+    portfolio_percentile: float = Field(ge=0, le=100)
+
+
+class PortfolioRankResponse(BaseModel):
+    """Result of a batch portfolio ranking run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    portfolio_size: int = Field(ge=1)
+    top_fraction: float = Field(gt=0, le=1)
+    top_count: int = Field(ge=0)
+    tie_break_order: list[str]
+    items: list[PortfolioRankedItem]

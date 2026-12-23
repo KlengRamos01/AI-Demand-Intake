@@ -36,6 +36,19 @@ def mock_clarity_demand_json_schema() -> dict[str, Any]:
     return schema
 
 
+def confirmed_clarity_demand_json_schema() -> dict[str, Any]:
+    """Return the generated confirmed v1 Clarity demand JSON Schema."""
+    schema = ClarityDemand.model_json_schema()
+    schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    schema["$id"] = "https://example.local/schemas/clarity-demand.v1.json"
+    schema["title"] = "CA Clarity Demand (v1)"
+    schema["description"] = (
+        "Confirmed CA Clarity demand contract for the plug-in v1. "
+        "The field set is confirmed for the v1 reference implementation."
+    )
+    return schema
+
+
 def load_confirmed_clarity_schema(path: Path) -> dict[str, Any]:
     """Load and sanity-check the confirmed Clarity schema file."""
     if not path.exists():

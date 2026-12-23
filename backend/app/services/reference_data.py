@@ -29,6 +29,7 @@ def clear_reference_data_cache() -> None:
     strategic_objectives_document.cache_clear()
     scoring_rubric.cache_clear()
     baseline_metrics.cache_clear()
+    clarity_field_mapping.cache_clear()
 
 
 @lru_cache(maxsize=1)
@@ -53,6 +54,12 @@ def scoring_rubric() -> dict[str, Any]:
 def baseline_metrics() -> dict[str, Any]:
     """Return the success-metric baseline document."""
     return _read_data("baseline_metrics.json")
+
+
+@lru_cache(maxsize=1)
+def clarity_field_mapping() -> dict[str, Any]:
+    """Return the Clarity field mapping, lookups and target formats."""
+    return _read_data("clarity_field_mapping.json")
 
 
 def midrange_policy() -> dict[str, Any]:

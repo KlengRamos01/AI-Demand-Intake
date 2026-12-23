@@ -13,6 +13,8 @@ an audit log and a PMO review gate.
 | Standalone web component | `web-component/` | Complete (Phase 3; editable review added) |
 | Next.js demo shell | `frontend/` | Complete (Phase 4; UI synced) |
 | OpenCode working journal | `AI Working Journal - OpenCode.md` | Complete (Phase 5; editable review logged) |
+| User stories, acceptance criteria and traceability | `docs/user-stories.md` | Complete |
+| Tier truth-table coverage | `docs/tier-truth-table.md` | Complete |
 
 ## How it maps to the PRD
 
@@ -23,6 +25,10 @@ an audit log and a PMO review gate.
 | 3. Financial + resource normalisation | `financial_forecast` and `resources[]` |
 | 4. Alignment, scoring, triage tiers | `ratings`, `priority_score`, `triage` |
 | 5. Clarity payload + review gate | `clarity_demand`, `traceability`, `audit_log`, `review` |
+| Hard completeness gate + waiver | `POST /api/v1/intake/{demand_id}/approve` blocks missing fields; ambiguous items need `waiver_reason` |
+| Tier override calibration | `override_reason_code`, `tier_decision`, `GET /api/v1/meta/calibration-report` |
+| Clarity field mapping + sandbox dry run | `clarity_field_mapping.json`, `GET /api/v1/meta/clarity-mapping`, `POST /api/v1/intake/{demand_id}/clarity-validation`, `backend/samples/clarity_sandbox_import.json` |
+| Portfolio batch ranking | `POST /api/v1/intake/portfolio-rank` ranks stored demands and applies the top-fraction P1 rule |
 
 ## Quickstart (backend)
 
@@ -76,14 +82,20 @@ The result view is deliberately compact:
 - The duplicate completeness badge was removed from the result header; tier
   basis and confirmation flags are shown in the tier guidance panel.
 - One **Accept values & tier** action sends the reviewed values, analyst name,
-  chosen tier and note together. The server records whether values were
-  corrected or confirmed, rechecks completeness and then records the mock
-  approval. Accepted values become read-only.
+  chosen tier, override reason code, optional waiver reason and note together.
+  The server records whether values were corrected or confirmed, rechecks
+  completeness, enforces the hard completeness gate, requires a waiver for
+  remaining ambiguous/unconfirmed items, requires an override reason code when
+  changing the tier, and then records the mock approval. Accepted values become
+  read-only.
+- After acceptance the result shows any waiver reason, tier override / reason
+  code and whether ratings were corrected. Nothing is ever submitted to Clarity.
 
 ## Repository layout
 
 ```
 backend/        FastAPI service, Pydantic contract, confirmed Clarity schema, tests
+docs/           User stories, acceptance criteria and tier truth-table coverage
 web-component/  Standalone <ai-demand-intake> custom element (no build step)
 frontend/       Next.js + Tailwind demo shell
 ```
@@ -103,3 +115,30 @@ All open items are confirmed for v1 and reported by
 
 The confirmation metadata (who/when/status) lives in the reference-data JSON.
 See [`backend/README.md`](backend/README.md#prd-open-items-confirmed) for details.
+
+## Review, mapping and prioritisation improvements
+
+- **User stories and traceability.** [`docs/user-stories.md`](docs/user-stories.md)
+  defines personas, Given/When/Then acceptance criteria and a story-to-test
+  traceability matrix. The full 729-combination tier coverage is summarised in
+  [`docs/tier-truth-table.md`](docs/tier-truth-table.md).
+- **Hard approval gate and waiver.** Missing required fields block acceptance
+  with HTTP 409 (audited as `approval_blocked`). Remaining ambiguous or
+  unconfirmed items require a `waiver_reason` and are audited as
+  `approval_with_waiver`.
+- **Override calibration.** A tier override requires `override_reason_code`.
+  Each approval stores a `tier_decision` (recommended vs confirmed tier, reason
+  code, note, ratings corrected, corrected fields).
+  `GET /api/v1/meta/calibration-report` aggregates match rate, reasons and
+  disagreements.
+- **Clarity mapping and sandbox dry run.** `backend/app/data/clarity_field_mapping.json`
+  maps payload fields to Clarity field IDs, lookup codes and formats.
+  `POST /api/v1/intake/{demand_id}/clarity-validation` returns a dry-run mapped
+  record with errors/warnings and `ready_for_import`. The fixture is in
+  `backend/samples/clarity_sandbox_import.json`.
+- **Portfolio batch ranking.** `POST /api/v1/intake/portfolio-rank` ranks stored
+  demands with documented tie-breaks and applies the configured top-fraction
+  P1 rule, updating `triage` and appending `portfolio_ranked` to the audit log.
+- **Tests.** Backend tests cover the gate, waiver, override capture,
+  calibration, mapping, portfolio ranking, full tier truth table and all
+  existing flows.

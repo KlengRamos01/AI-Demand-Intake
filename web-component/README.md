@@ -86,9 +86,12 @@ intake.addEventListener("demand-parsed", (event) => {
   the editable card.
 - Traceability, the immutable audit log and the raw JSON payload.
 - Copy and download actions for the payload.
-- A combined **Accept values & tier** form with the analyst name, optional tier
-  override and note. It sends the reviewed values with the tier in one request.
-  Accepted values become read-only.
+- A combined **Accept values & tier** form with the analyst name, tier override
+  reason code, optional waiver reason and note. It sends the reviewed values
+  with the tier in one request. Missing required fields block the local demo and
+  live API (HTTP 409); ambiguous/unconfirmed items require a waiver reason;
+  tier changes require an override reason code. Accepted values become
+  read-only, and the result shows any waiver, override and rating correction.
 
 ## API calls
 
@@ -100,6 +103,12 @@ intake.addEventListener("demand-parsed", (event) => {
 | Refresh payload  | `GET /api/v1/intake/{demand_id}`                 |
 
 Requests use the contract documented in `backend/openapi.yaml`. The approval
-request includes `confirmed_values` alongside `confirmed_tier`, so the reviewed
-extracted values and the tier are accepted in one action. It is a mock state
-transition recorded in the audit log; nothing is submitted to CA Clarity.
+request includes `confirmed_values` alongside `confirmed_tier`,
+`override_reason_code` and `waiver_reason`, so the reviewed extracted values and
+the tier are accepted in one action. It is a mock state transition recorded in
+the audit log; nothing is submitted to CA Clarity. The demo payload reflects the
+confirmed schema source and rule-based tier basis.
+
+For Clarity import readiness, the backend also exposes
+`GET /api/v1/meta/clarity-mapping` and
+`POST /api/v1/intake/{demand_id}/clarity-validation` (dry run, never submits).

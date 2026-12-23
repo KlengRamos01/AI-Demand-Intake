@@ -1,0 +1,50 @@
+{
+  "fixture_version": "1.0.0",
+  "mapping_version": "1.0.0",
+  "target": "CA Clarity PPM v1 sandbox",
+  "description": "Example Clarity sandbox import record produced by the dry-run mapping validator for the complete sample request.",
+  "example_import": {
+    "externalDemandId": "DEM-2026-0001",
+    "demandName": "Customer self-service portal",
+    "demandDescription": "Let customers update their details online without calling the contact centre.",
+    "sponsorName": "Priya Raman, Chief Customer Officer",
+    "businessUnit": "Customer Operations",
+    "requestTypeCode": "NEW_CAPABILITY",
+    "requestedStartDate": "2027-01-01",
+    "requestedEndDate": "2027-06-30",
+    "priorityScore": 2.25,
+    "priorityTierCode": "P4_BACKLOG",
+    "strategicObjectiveIds": [
+      "SO-02",
+      "SO-01"
+    ],
+    "currencyCode": "USD",
+    "fiscalPeriod": "FY2027-Q2",
+    "capex": 0,
+    "opex": 150000,
+    "expectedBenefit": 450000,
+    "resourceLines": [
+      {
+        "role": "Developer",
+        "fteMin": 2,
+        "fteMax": 2,
+        "durationWeeksMin": 13,
+        "durationWeeksMax": 13
+      },
+      {
+        "role": "Designer",
+        "fteMin": 1,
+        "fteMax": 1,
+        "durationWeeksMin": 13,
+        "durationWeeksMax": 13
+      },
+      {
+        "role": "Business Analyst",
+        "fteMin": 1,
+        "fteMax": 1,
+        "durationWeeksMin": 6,
+        "durationWeeksMax": 6
+      }
+    ]
+  }
+}

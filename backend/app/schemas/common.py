@@ -66,6 +66,17 @@ class ExtractionSource(StrEnum):
     HYBRID = "hybrid"
 
 
+class OverrideReasonCode(StrEnum):
+    """Structured reason for the PMO analyst overriding the recommended tier."""
+
+    MISSING_CONTEXT = "missing_context"
+    STRATEGIC_PRIORITY = "strategic_priority"
+    CAPACITY_CHANGE = "capacity_change"
+    RISK_COMPLIANCE = "risk_compliance"
+    DATA_QUALITY = "data_quality"
+    OTHER = "other"
+
+
 class Requester(BaseModel):
     """Requester contact details used in the PMO follow-up brief."""
 

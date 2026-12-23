@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.schemas.common import Tier
+from app.schemas.common import TIER_ACTIONS, TIER_LABELS, Tier
 from app.services import scorer
 from app.services.scorer import compute_score, decide_tier
 
@@ -76,6 +76,55 @@ def test_p1_proxy_flag_when_policy_is_proxy(monkeypatch) -> None:
     assert triage.basis == "single_request_proxy"
     assert triage.portfolio_rank_required is True
     assert triage.analyst_confirmation_required is True
+
+
+RATING_VALUES = [1 + 0.5 * index for index in range(9)]
+
+
+def test_full_tier_truth_table_partitions_every_combination() -> None:
+    outcomes: dict[tuple[float, float, float], Tier] = {}
+    tiers_seen: set[Tier] = set()
+    for impact in RATING_VALUES:
+        for urgency in RATING_VALUES:
+            previous_score: float | None = None
+            for effort in RATING_VALUES:
+                score = compute_score(impact, urgency, effort)
+                if previous_score is not None:
+                    assert score <= previous_score
+                previous_score = score
+                triage = decide_tier(impact, urgency, effort, score)
+                assert isinstance(triage.tier, Tier)
+                assert triage.basis == "rule"
+                assert triage.tier_label == TIER_LABELS[triage.tier]
+                assert triage.required_action == TIER_ACTIONS[triage.tier]
+                assert triage.rationale
+                outcomes[(impact, urgency, effort)] = triage.tier
+                tiers_seen.add(triage.tier)
+
+    assert len(outcomes) == 9 * 9 * 9
+    assert tiers_seen == set(Tier)
+
+
+def test_changed_midrange_threshold_still_maps_every_combination(monkeypatch) -> None:
+    monkeypatch.setattr(
+        scorer,
+        "midrange_policy",
+        lambda: {
+            "status": "confirmed",
+            "rules": [
+                {"min_score": 4.0, "tier": "P2"},
+                {"min_score": 2.5, "tier": "P4"},
+                {"min_score": 1.75, "tier": "DEFER"},
+            ],
+        },
+    )
+    for impact in RATING_VALUES:
+        for urgency in RATING_VALUES:
+            for effort in RATING_VALUES:
+                score = compute_score(impact, urgency, effort)
+                triage = decide_tier(impact, urgency, effort, score)
+                assert triage.basis == "rule"
+                assert isinstance(triage.tier, Tier)
 
 
 def test_provisional_midrange_is_flagged_when_configured(monkeypatch) -> None:
